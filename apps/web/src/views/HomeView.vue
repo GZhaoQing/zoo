@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import type { GitSubmission, PingResponse, SkillSummary } from '@zoo-v5/contracts'
+import type { PingResponse, SkillSummary } from '@zoo-v5/contracts'
 import { ChevronRight } from '@lucide/vue'
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { fetchSkills } from '@/api/skills'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -11,11 +12,9 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { fetchSkills } from '@/api/skills'
 
 const ping = ref<PingResponse | null>(null)
 const skills = ref<SkillSummary[]>([])
-const submissions = ref<GitSubmission[]>([])
 const error = ref<string | null>(null)
 const loading = ref(true)
 
@@ -23,10 +22,9 @@ async function load() {
   loading.value = true
   error.value = null
   try {
-    const [pingRes, skillsList, subsRes] = await Promise.all([
+    const [pingRes, skillsList] = await Promise.all([
       fetch('/api/ping'),
       fetchSkills(),
-      fetch('/api/submissions'),
     ])
 
     if (!pingRes.ok) {
@@ -35,9 +33,6 @@ async function load() {
 
     ping.value = (await pingRes.json()) as PingResponse
     skills.value = skillsList
-    if (subsRes.ok) {
-      submissions.value = ((await subsRes.json()) as { submissions: GitSubmission[] }).submissions
-    }
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'Failed to load'
   } finally {
@@ -93,24 +88,20 @@ onMounted(load)
       </CardContent>
     </Card>
 
-    <Card v-if="submissions.length">
-      <CardHeader>
-        <CardTitle>Reviews</CardTitle>
-        <CardDescription>Open submissions (Git branches)</CardDescription>
+    <Card>
+      <CardHeader class="flex flex-row items-center justify-between space-y-0">
+        <div>
+          <CardTitle>Reviews</CardTitle>
+          <CardDescription>Git-backed submissions — accept merges or fork locally.</CardDescription>
+        </div>
+        <Button variant="outline" size="sm" as-child>
+          <RouterLink to="/reviews">Open reviews</RouterLink>
+        </Button>
       </CardHeader>
       <CardContent>
-        <ul class="space-y-2 text-sm">
-          <li
-            v-for="sub in submissions"
-            :key="sub.id"
-            class="rounded-md border border-border px-3 py-2"
-          >
-            <span class="font-medium">{{ sub.title }}</span>
-            <span class="text-muted-foreground">
-              — {{ sub.skillName }} · {{ sub.status }}
-            </span>
-          </li>
-        </ul>
+        <p class="text-sm text-muted-foreground">
+          Browse open submissions without signing in. Sign in as maintainer to Accept or Fork.
+        </p>
       </CardContent>
     </Card>
   </div>

@@ -6,12 +6,24 @@ Vue 3 + Vite + Tailwind v4 + shadcn-vue.
 
 | Path | View | Description |
 |------|------|-------------|
-| `/` | `HomeView` | Skill library list, service status, reviews |
-| `/skills/:slug` | `SkillBrowserView` | File tree + blob preview |
+| `/` | `HomeView` | Skill library list, service status |
+| `/skills/:slug` | `SkillBrowserView` | File tree + blob preview (no login) |
+| `/reviews` | `ReviewsView` | Submission list + detail; Accept / Fork when signed in |
+| `/login` | `LoginView` | `POST /auth/login` → Bearer in `sessionStorage` |
 
-## Skill browser
+## Auth (api-contract §3)
 
-- **Tree:** `GET /api/skills/{slug}/tree?gitRef=&path=` (breadcrumb navigation)
-- **Preview:** `GET /api/skills/{slug}/blob?gitRef=&path=` — Markdown rendered (sanitized); other files as monospace text
+- Token key: `sessionStorage` `zoo_access_token`
+- Authenticated requests send `Authorization: Bearer <token>` via `apiFetch` (`src/api/http.ts`)
+- Local dev credentials: **dev / dev** (maintainer roles in service stub)
+- Skill browse works without login; **Accept** and **Fork** require sign-in
+
+## API clients
+
+| Module | Endpoints |
+|--------|-----------|
+| `src/api/skills.ts` | `/skills`, tree, blob |
+| `src/api/submissions.ts` | `/submissions`, `/submissions/:id`, accept, fork |
+| `src/api/auth.ts` | `/auth/login`, `/auth/me`, `/auth/logout` |
 
 Requires service with `ZOO_SKILLS_GIT_DIR` and Vite proxy to port **43124**.
