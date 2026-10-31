@@ -55,13 +55,17 @@ def open_repo() -> Repo:
 
 
 def _default_branch(repo: Repo) -> str:
+    """Catalog default branch — prefer ZOO_DEFAULT_BRANCH, not current HEAD (shared repo safe)."""
+    for candidate in (DEFAULT_BRANCH, "main", "master"):
+        if candidate in repo.references or f"refs/heads/{candidate}" in repo.references:
+            return candidate
     try:
         ref = repo.head.reference
-        return ref.name.split("/")[-1] if "/" in ref.name else ref.name
+        name = ref.name
+        if name.startswith("refs/heads/"):
+            return name.removeprefix("refs/heads/")
+        return name
     except (TypeError, ValueError):
-        for candidate in (DEFAULT_BRANCH, "main", "master"):
-            if candidate in repo.references:
-                return candidate
         raise GitOperationError("Cannot determine default branch", "GIT_REMOTE_UNAVAILABLE")
 
 

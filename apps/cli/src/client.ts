@@ -11,6 +11,14 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
 
   if (!res.ok) {
     const text = await res.text()
+    try {
+      const body = JSON.parse(text) as { error?: string; code?: string }
+      if (body.error) {
+        throw new Error(`API ${res.status} (${body.code ?? 'ERROR'}): ${body.error}`)
+      }
+    } catch (e) {
+      if (e instanceof Error && e.message.startsWith('API ')) throw e
+    }
     throw new Error(`API ${res.status}: ${text}`)
   }
 

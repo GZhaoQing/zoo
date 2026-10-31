@@ -103,6 +103,23 @@ pnpm cli -- pr propose --skill entry-skill --branch tune/welcome --title "Refine
 
 Override API base: `ZOO_API_URL=http://localhost:43124/api`
 
+**CLI + local Git workspace**
+
+| Variable | Purpose |
+|----------|---------|
+| `ZOO_SKILLS_GIT_DIR` | Same skills repo as the service — used to `git archive` materialized copies |
+| `ZOO_SKILLS_LOCAL_DIR` | Where skills land (default `./skills`) |
+
+```bash
+export ZOO_SKILLS_GIT_DIR=/path/to/zoo-skills-sample
+pnpm cli -- skills download --all
+pnpm cli -- sync
+# Edit skills/<slug>/ on a branch inside $ZOO_SKILLS_GIT_DIR, commit, then:
+pnpm cli -- pr propose --skill entry-skill --branch tune/my-edit --title "My change"
+```
+
+See [`apps/cli/README.md`](apps/cli/README.md).
+
 ### Build
 
 ```bash
@@ -154,10 +171,11 @@ pnpm dev:web       # 端口 43123，/api 代理到服务
 
 ```bash
 pnpm cli -- ping
+export ZOO_SKILLS_GIT_DIR=/path/to/zoo-skills-sample
 pnpm cli -- skills download --all
-pnpm cli -- skills download --name entry-skill
 pnpm cli -- sync
-pnpm cli -- pr propose --skill entry-skill --branch tune/welcome --title "优化文案"
+# 在 $ZOO_SKILLS_GIT_DIR 内分支上修改 skills/<slug>/ 并 commit 后：
+pnpm cli -- pr propose --skill entry-skill --branch tune/my-edit --title "优化文案"
 ```
 
 ### 构建
