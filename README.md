@@ -89,6 +89,8 @@ pnpm dev
 - Web: [http://localhost:43123](http://localhost:43123) — skill list + review stubs, `/api/ping` status  
 - API: [http://localhost:43124/api/ping](http://localhost:43124/api/ping)
 
+**Service Git backend:** set **`ZOO_SKILLS_GIT_DIR`** to an absolute path of a local skills repository (see [`apps/service/README.md`](apps/service/README.md)). Create a sample with `bash apps/service/scripts/init_sample_skills_repo.sh /path/to/zoo-skills-sample`.
+
 ### CLI (service must be running)
 
 ```bash
@@ -124,7 +126,8 @@ pnpm dlx shadcn-vue@latest add <component>
 zoo-v5 是 **Skill 管理与协作** 产品：以 Skill 库为核心，附带脚本与轻量文档。
 
 - **版本与评审**：以 **Git** 为准（提交、分支、PR/MR），不用独立版本表；提交对应分支与 commit；接受即合并；分叉即 fork 新分支/仓库（当前为占位实现）。
-- **三层架构**：浏览器（Vue + shadcn-vue）、CLI（`zoo`）、服务（Hono API），共用 `@zoo-v5/contracts` 类型。
+- **三层架构**：浏览器（Vue + shadcn-vue）、CLI（`zoo`）、服务（**FastAPI**），共用 `@zoo-v5/contracts` 类型。
+- **Service 数据：** 设置 **`ZOO_SKILLS_GIT_DIR`** 为本地 skills Git 仓库绝对路径（布局见 `apps/service/README.md`）。
 
 ### 环境要求
 
@@ -142,7 +145,7 @@ cd apps/service && python3 -m pip install -e .
 ### 本地运行
 
 ```bash
-pnpm dev:service   # 端口 43124
+pnpm dev:service   # 端口 43124（需 export ZOO_SKILLS_GIT_DIR=…）
 pnpm dev:web       # 端口 43123，/api 代理到服务
 # 或 pnpm dev 同时启动 web + service
 ```

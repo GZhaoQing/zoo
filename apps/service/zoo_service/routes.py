@@ -5,6 +5,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from zoo_service import store
+from zoo_service.config import GitConfigError, GitOperationError
 from zoo_service.schemas import (
     ApiErrorBody,
     AuthMeResponse,
@@ -43,6 +44,23 @@ def error(status: int, message: str, code: str) -> HTTPException:
     )
 
 
+def _map_git_errors(exc: Exception) -> HTTPException:
+    if isinstance(exc, GitConfigError):
+        return error(503, str(exc), exc.code)
+    if isinstance(exc, GitOperationError):
+        status = 404 if exc.code in ("SKILL_NOT_FOUND", "BRANCH_NOT_FOUND") else 409
+        if exc.code == "GIT_REMOTE_UNAVAILABLE":
+            status = 503
+        if exc.code == "INVALID_REQUEST":
+            status = 400
+        return error(status, str(exc), exc.code)
+    if isinstance(exc, LookupError):
+        if str(exc) == "skill":
+            return error(404, "Skill not found", "SKILL_NOT_FOUND")
+        return error(404, "Path not found", "PATH_NOT_FOUND")
+    raise exc
+
+
 @router.get("/ping", response_model=PingResponse)
 @router.get("/health", response_model=PingResponse)
 def ping() -> PingResponse:
@@ -51,12 +69,18 @@ def ping() -> PingResponse:
 
 @router.get("/skills", response_model=ListSkillsResponse)
 def skills_list() -> ListSkillsResponse:
-    return ListSkillsResponse(skills=store.list_skills())
+    try:
+        return ListSkillsResponse(skills=store.list_skills())
+    except (GitConfigError, GitOperationError) as exc:
+        raise _map_git_errors(exc) from exc
 
 
 @router.get("/skills/{slug}", response_model=GetSkillResponse)
 def skill_get(slug: str) -> GetSkillResponse:
-    skill = store.get_skill(slug)
+    try:
+        skill = store.get_skill(slug)
+    except (GitConfigError, GitOperationError) as exc:
+        raise _map_git_errors(exc) from exc
     if not skill:
         raise error(404, "Skill not found", "SKILL_NOT_FOUND")
     return GetSkillResponse(skill=skill)
@@ -73,10 +97,8 @@ def skill_tree(
         raise error(400, "gitRef is required", "INVALID_REQUEST")
     try:
         return store.skill_tree(slug, git_ref, path, recursive=recursive)
-    except LookupError as exc:
-        if str(exc) == "skill":
-            raise error(404, "Skill not found", "SKILL_NOT_FOUND") from exc
-        raise error(404, "Path not found", "PATH_NOT_FOUND") from exc
+    except (GitConfigError, GitOperationError, LookupError) as exc:
+        raise _map_git_errors(exc) from exc
 
 
 @router.get("/skills/{slug}/blob", response_model=SkillBlobResponse)
@@ -90,37 +112,54 @@ def skill_blob(
         raise error(400, "gitRef and path are required", "INVALID_REQUEST")
     try:
         return store.skill_blob(slug, git_ref, path, encoding=encoding)
-    except LookupError as exc:
-        if str(exc) == "skill":
-            raise error(404, "Skill not found", "SKILL_NOT_FOUND") from exc
-        raise error(404, "Path not found", "PATH_NOT_FOUND") from exc
+    except (GitConfigError, GitOperationError, LookupError) as exc:
+        raise _map_git_errors(exc) from exc
 
 
 @router.post("/skills/download", response_model=DownloadSkillsResponse)
 def skills_download(body: DownloadSkillsRequest) -> DownloadSkillsResponse:
-    return store.download_skills(body)
+    try:
+        return store.download_skills(body)
+    except (GitConfigError, GitOperationError) as exc:
+        raise _map_git_errors(exc) from exc
 
 
 @router.post("/skills/sync", response_model=SyncSkillsResponse)
 def skills_sync(body: SyncSkillsRequest) -> SyncSkillsResponse:
-    return store.sync_skills(body)
+    try:
+        return store.sync_skills(body)
+    except (GitConfigError, GitOperationError) as exc:
+        raise _map_git_errors(exc) from exc
 
 
 @router.post("/projects/context-init", response_model=ProjectContextInitResponse)
 def project_context_init(body: ProjectContextInitRequest) -> ProjectContextInitResponse:
-    return store.init_project_context(body)
+    try:
+        return store.init_project_context(body)
+    except GitOperationError as exc:
+        raise _map_git_errors(exc) from exc
+    except GitConfigError as exc:
+        raise _map_git_errors(exc) from exc
 
 
 @router.post("/submissions/propose", response_model=ProposeSubmissionResponse)
 def submissions_propose(body: ProposeSubmissionRequest) -> ProposeSubmissionResponse:
-    if not store.get_skill(body.skill_name):
-        raise error(404, "Skill not found", "SKILL_NOT_FOUND")
-    return store.propose_submission(body)
+    try:
+        if not store.get_skill(body.skill_name):
+            raise error(404, "Skill not found", "SKILL_NOT_FOUND")
+        return store.propose_submission(body)
+    except GitOperationError as exc:
+        raise _map_git_errors(exc) from exc
+    except GitConfigError as exc:
+        raise _map_git_errors(exc) from exc
 
 
 @router.get("/submissions", response_model=ListSubmissionsResponse)
 def submissions_list() -> ListSubmissionsResponse:
-    return ListSubmissionsResponse(submissions=store.list_submissions())
+    try:
+        return ListSubmissionsResponse(submissions=store.list_submissions())
+    except GitConfigError as exc:
+        raise _map_git_errors(exc) from exc
 
 
 @router.get("/submissions/{submission_id}", response_model=GetSubmissionResponse)
@@ -137,6 +176,8 @@ def submission_accept(submission_id: str) -> ReviewActionResponse:
         return store.accept_submission(submission_id)
     except KeyError as exc:
         raise error(404, "Submission not found", "SUBMISSION_NOT_FOUND") from exc
+    except (GitOperationError, GitConfigError) as exc:
+        raise _map_git_errors(exc) from exc
 
 
 @router.post("/submissions/{submission_id}/fork", response_model=ReviewActionResponse)
@@ -145,6 +186,8 @@ def submission_fork(submission_id: str) -> ReviewActionResponse:
         return store.fork_submission(submission_id)
     except KeyError as exc:
         raise error(404, "Submission not found", "SUBMISSION_NOT_FOUND") from exc
+    except (GitOperationError, GitConfigError) as exc:
+        raise _map_git_errors(exc) from exc
 
 
 @router.post("/auth/login", response_model=LoginResponse)
