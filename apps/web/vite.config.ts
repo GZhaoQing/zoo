@@ -9,6 +9,12 @@ export default defineConfig({
   server: {
     port: 43123,
     strictPort: true,
+    proxy: {
+      '/api': {
+        target: 'http://localhost:43124',
+        changeOrigin: true,
+      },
+    },
   },
   resolve: {
     alias: {

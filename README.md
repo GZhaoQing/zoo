@@ -1,17 +1,61 @@
-# Vue 3 + Vite + shadcn-vue
+# zoo-v5
 
-Greenfield starter: **Vue 3** (Composition API, `<script setup>`), **TypeScript**, **Vite**, **Tailwind CSS v4**, and **[shadcn-vue](https://www.shadcn-vue.com/)**.
+**Skill management & collaboration** — a skill-centric library with related scripts and light docs.
 
-**Package manager:** [pnpm](https://pnpm.io/) (used for this project).
+**Package manager:** [pnpm](https://pnpm.io/) workspaces.
 
----
+## Product vision
 
-## English
+| Flow | Who | What (stubbed here) |
+|------|-----|---------------------|
+| **Entry skill** | New project | One entry skill + CLI help to initialize agent context (`POST /api/projects/context-init`). |
+| **Skill tuning** | Developer | Refine skills locally, then **`zoo pr propose`** to open a Git-backed PR/MR-style submission. |
+| **Maintainers** | Maintainer | **Accept** → merge; **fork** → new branch/repo fork (`POST /api/submissions/review`). |
+
+**Versioning:** Git is the source of truth (commits, branches, PR/MR review). There is no parallel custom version table — submissions map to branches and SHAs; accept merges; fork creates a forked line of history.
+
+## Three-layer architecture
+
+```text
+┌─────────────┐     ┌─────────────┐
+│  Browser    │     │    CLI      │
+│  apps/web   │     │  apps/cli   │
+│  Vue+Vite   │     │  citty      │
+│  shadcn-vue │     │  `zoo`      │
+└──────┬──────┘     └──────┬──────┘
+       │    HTTP /api     │
+       └────────┬─────────┘
+                ▼
+       ┌─────────────────┐
+       │     Service     │
+       │  apps/service   │
+       │  Hono + Node    │
+       └────────┬────────┘
+                │
+       ┌────────▼────────┐
+       │   contracts     │
+       │ packages/       │
+       │ contracts       │
+       └─────────────────┘
+```
+
+Shared request/response types live in **`@zoo-v5/contracts`** and are used by the service, CLI, and web client.
+
+## Repository layout
+
+| Path | Package | Role |
+|------|---------|------|
+| `apps/web` | `@zoo-v5/web` | Browser UI (Vue 3, Tailwind v4, shadcn-vue) |
+| `apps/service` | `@zoo-v5/service` | HTTP API (default port **43124**) |
+| `apps/cli` | `@zoo-v5/cli` | `zoo` CLI |
+| `packages/contracts` | `@zoo-v5/contracts` | API types |
+
+## English — run locally
 
 ### Prerequisites
 
 - Node.js 20+
-- pnpm (`corepack enable` or `npm install -g pnpm`)
+- pnpm
 
 ### Install
 
@@ -21,11 +65,38 @@ pnpm install
 
 ### Development
 
+Terminal A — API:
+
+```bash
+pnpm dev:service
+```
+
+Terminal B — web (proxies `/api` → service):
+
+```bash
+pnpm dev:web
+```
+
+Or both:
+
 ```bash
 pnpm dev
 ```
 
-Open [http://127.0.0.1:43123](http://127.0.0.1:43123). The home page uses shadcn-vue **Card** and **Button** with the default theme.
+- Web: [http://localhost:43123](http://localhost:43123) — skill list + review stubs, `/api/ping` status  
+- API: [http://localhost:43124/api/ping](http://localhost:43124/api/ping)
+
+### CLI (service must be running)
+
+```bash
+pnpm cli -- ping
+pnpm cli -- skills download --all
+pnpm cli -- skills download --name entry-skill
+pnpm cli -- sync
+pnpm cli -- pr propose --skill entry-skill --branch tune/welcome --title "Refine copy"
+```
+
+Override API base: `ZOO_API_URL=http://localhost:43124/api`
 
 ### Build
 
@@ -33,59 +104,51 @@ Open [http://127.0.0.1:43123](http://127.0.0.1:43123). The home page uses shadcn
 pnpm build
 ```
 
-Preview the production build:
+### shadcn-vue (web only)
 
-```bash
-pnpm preview
-```
-
-### Add more components
+From `apps/web`:
 
 ```bash
 pnpm dlx shadcn-vue@latest add <component>
 ```
 
-Configuration lives in `components.json`. Path alias: `@/` → `src/`.
-
 ---
 
 ## 中文
 
-### 环境要求
+### 产品概要
 
-- Node.js 20+
-- pnpm（`corepack enable` 或 `npm install -g pnpm`）
+zoo-v5 是 **Skill 管理与协作** 产品：以 Skill 库为核心，附带脚本与轻量文档。
 
-### 安装依赖
+- **版本与评审**：以 **Git** 为准（提交、分支、PR/MR），不用独立版本表；提交对应分支与 commit；接受即合并；分叉即 fork 新分支/仓库（当前为占位实现）。
+- **三层架构**：浏览器（Vue + shadcn-vue）、CLI（`zoo`）、服务（Hono API），共用 `@zoo-v5/contracts` 类型。
+
+### 安装
 
 ```bash
 pnpm install
 ```
 
-### 本地开发
+### 本地运行
 
 ```bash
-pnpm dev
+pnpm dev:service   # 端口 43124
+pnpm dev:web       # 端口 43123，/api 代理到服务
+# 或 pnpm dev 同时启动 web + service
 ```
 
-浏览器访问 [http://127.0.0.1:43123](http://127.0.0.1:43123)。首页展示了 shadcn-vue 的 **Card** 与 **Button**，并使用默认主题变量。
+### CLI 命令
+
+```bash
+pnpm cli -- ping
+pnpm cli -- skills download --all
+pnpm cli -- skills download --name entry-skill
+pnpm cli -- sync
+pnpm cli -- pr propose --skill entry-skill --branch tune/welcome --title "优化文案"
+```
 
 ### 构建
 
 ```bash
 pnpm build
 ```
-
-预览生产构建：
-
-```bash
-pnpm preview
-```
-
-### 添加组件
-
-```bash
-pnpm dlx shadcn-vue@latest add <component>
-```
-
-项目配置见 `components.json`，路径别名 `@/` 指向 `src/`。
