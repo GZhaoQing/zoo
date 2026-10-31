@@ -1,6 +1,6 @@
 # zoo-v5 Service HTTP API 契约
 
-**版本：** 0.1（文档草案）  
+**版本：** 0.2（文档草案）  
 **受众：** Browser（`apps/web`）、CLI（`apps/cli`）共用同一 Service  
 **HTTP 契约：** 本文档定义的 **path、method、JSON 字段与 Git 语义** 为权威；与实现语言无关。  
 **Service 实现目标：** **FastAPI（Python）** + **Pydantic v2** 模型（请求/响应校验、OpenAPI 文档）。  
@@ -11,14 +11,14 @@
 
 ## 目录
 
-1. [设计原则与 Git 语义](#1-设计原则与-git-语义)
+1. [设计原则、Git 语义与 Service 实现栈（FastAPI）](#1-设计原则与-git-语义)
 2. [通用约定](#2-通用约定)
 3. [认证（占位）](#3-认证占位)
 4. [端点一览](#4-端点一览)
 5. [端点详情](#5-端点详情)
 6. [错误模型](#6-错误模型)
 7. [流程时序图](#7-流程时序图)
-8. [与 `@zoo-v5/contracts` 的对照](#8-与-zoo-v5contracts-的对照)
+8. [与 `@zoo-v5/contracts` / Pydantic 的对照](#8-与-zoo-v5contracts--pydantic-的对照)
 9. [待决问题](#9-待决问题)
 
 ---
@@ -42,13 +42,16 @@
 | `submission` | PR/MR 风格提案；`status`: `open` \| `merged` \| `forked`。 |
 | **accept** | Maintainer 接受 → **Git merge**（或等价的 merge commit）到 `baseBranch`。 |
 | **fork** | Maintainer 或社区 **分叉**：新 remote/新 branch 自 `headCommitSha` 继续演进，原提案可标记 `forked`。 |
+| `path` | Skill 仓库内相对路径（POSIX，`/` 分隔），如 `SKILL.md`、`scripts/run.sh`。 |
+| `resolvedCommitSha` | Service 将 `gitRef` 解析后的 commit SHA（完整或标准短格式）。 |
+| `tree` / **blob** | Git tree 对象（目录 listing）与 blob 对象（文件内容）；Browser 浏览 Skill 文件时使用。 |
 
 ### 1.3 客户端职责边界
 
 | 客户端 | 典型职责 |
 |--------|----------|
 | CLI | `download` / `sync` / `pr propose`；本地 Git 操作（commit、push）在 CLI 或 Git 工具中完成，再调 Service 注册提案。 |
-| Browser | 列表、评审 UI；同一 REST 契约，不重复业务规则。 |
+| Browser | Skill 列表、评审 UI、**Skill 文件树与 blob 预览**（只读）；同一 REST 契约，不重复业务规则。 |
 
 ### 1.4 Service 实现栈（FastAPI）
 
@@ -85,21 +88,88 @@
 
 ---
 
-## 3. 认证（占位）
+## 3. 认证（可选 · 占位）
 
-**当前阶段：** 可无认证（本地 stub）。  
-**目标阶段（建议）：**
+**本地 / 开发默认：** 全部端点可 **无认证** 访问（与当前 stub 一致）。生产与多租户场景再启用。
 
-- Header：`Authorization: Bearer <token>`
-- 角色（将来扩展，非 contracts 字段）：
-  - **developer**：`download`、`sync`、`pr propose`、读列表
+### 3.1 Bearer（API 调用）
+
+启用认证后，受保护端点要求：
+
+- Header：`Authorization: Bearer <accessToken>`
+- 角色（扩展字段，非 login 响应必填）：
+  - **developer**：`download`、`sync`、`pr propose`、读 Skill/文件树/blob
   - **maintainer**：`accept`、`fork`
 - 未认证：`401`，body `{ "error": "Unauthorized", "code": "AUTH_REQUIRED" }`
 - 无权限：`403`，body `{ "error": "Forbidden", "code": "FORBIDDEN" }`
 
-CLI 与 Browser 使用同一 token 来源（环境变量 `ZOO_TOKEN` / 登录会话），实现细节留待「待决问题」。
+CLI：`ZOO_TOKEN` 或 `login` 后写入本地凭据；Browser：内存 / httpOnly cookie（实现待定）。
+
+### 3.2 可选登录（Browser / CLI）
+
+**契约类型（待加入 `@zoo-v5/contracts`）：** `LoginRequest`、`LoginResponse`、`AuthMeResponse`、`LogoutResponse`。
+
+| Method | Path | 说明 | 必填认证 |
+|--------|------|------|----------|
+| POST | `/auth/login` | 用户名/邮箱 + 密码（或 dev 固定账号）换 token | 否 |
+| GET | `/auth/me` | 当前用户与角色 | Bearer |
+| POST | `/auth/logout` | 作废 refresh / 客户端清 session（无状态 JWT 可为 no-op） | 可选 Bearer |
+
+**POST `/auth/login` — `LoginRequest`**
+
+```json
+{
+  "username": "dev",
+  "password": "dev"
+}
+```
+
+**Response `200` — `LoginResponse`**
+
+```json
+{
+  "accessToken": "eyJ...",
+  "tokenType": "Bearer",
+  "expiresIn": 3600,
+  "user": {
+    "id": "u-001",
+    "displayName": "Developer",
+    "roles": ["developer"]
+  }
+}
+```
+
+**GET `/auth/me` — `AuthMeResponse`**
+
+```json
+{
+  "user": {
+    "id": "u-001",
+    "displayName": "Developer",
+    "roles": ["developer", "maintainer"]
+  }
+}
+```
+
+**POST `/auth/logout` — `LogoutResponse`**
+
+```json
+{ "ok": true }
+```
+
+### 3.3 OAuth 占位（可选）
+
+第三方登录 **不在 v0.2 实现范围**，仅预留路径供 FastAPI 后续接入：
+
+| Method | Path | 说明 |
+|--------|------|------|
+| GET | `/auth/oauth/{provider}/authorize` | 302 到 IdP；`provider` 如 `github`、`gitlab` |
+| GET | `/auth/oauth/{provider}/callback` | OAuth code 交换，响应同 `LoginResponse` 或 302 回 Web 并带 token |
+
+本地开发可 **跳过** §3.2–3.3，直接调用业务 API。
 
 ---
+
 
 ## 4. 端点一览
 
@@ -109,6 +179,13 @@ CLI 与 Browser 使用同一 token 来源（环境变量 `ZOO_TOKEN` / 登录会
 | GET | `/ping` | 连通性 / 版本探针 | `PingResponse` |
 | GET | `/skills` | 列出 Skill 库 | `SkillSummary[]`（包装见下） |
 | GET | `/skills/{slug}` | 单个 Skill | `SkillSummary`（包装见下） |
+| GET | `/skills/{slug}/tree` | Skill 内目录 listing（指定 `gitRef`） | `SkillTreeResponse` |
+| GET | `/skills/{slug}/blob` | 单文件内容预览（GitHub blob 风格） | `SkillBlobResponse` |
+| POST | `/auth/login` | 可选登录，换取 Bearer token | `LoginRequest` → `LoginResponse` |
+| GET | `/auth/me` | 当前登录用户 | `AuthMeResponse` |
+| POST | `/auth/logout` | 可选登出 | `LogoutResponse` |
+| GET | `/auth/oauth/{provider}/authorize` | OAuth 授权跳转（占位） | — |
+| GET | `/auth/oauth/{provider}/callback` | OAuth 回调（占位） | `LoginResponse` |
 | POST | `/skills/download` | 下载（全部或指定） | `DownloadSkillsRequest` → `DownloadSkillsResponse` |
 | POST | `/skills/sync` | 拉取库内最新 Skill | `SyncSkillsRequest` → `SyncSkillsResponse` |
 | POST | `/submissions/propose` | 提交 PR/MR 提案 | `ProposeSubmissionRequest` → `ProposeSubmissionResponse` |
@@ -518,6 +595,121 @@ CLI 与 Browser 使用同一 token 来源（环境变量 `ZOO_TOKEN` / 登录会
   "message": "Context branch created (stub)."
 }
 ```
+
+---
+
+### 5.12 GET `/skills/{slug}/tree`
+
+**用途：** Browser **Skill 文件树 / 目录浏览**（类似 GitHub 仓库目录 listing）；CLI 可选用于探测 Skill 布局。
+
+**Git 语义：**
+
+- 在 Skill 对应 Git 路径（monorepo 子目录或独立 repo）上，于 **`gitRef` 解析得到的 tree** 中列出 `path` 下直接子项（非递归全树，除非 query `recursive=true` 扩展）。
+- 返回条目来自 **Git tree 对象**，不是本地磁盘缓存。
+
+**Query**
+
+| 参数 | 必填 | 说明 |
+|------|------|------|
+| `gitRef` | 是 | 与 `SkillSummary.gitRef` 同格式；缺省不允许 |
+| `path` | 否 | 目录相对路径，默认 `""`（Skill 根） |
+| `recursive` | 否 | 默认 `false`；`true` 时返回整棵子树（大 Skill 需分页，见 §9） |
+
+**Response `200` — `SkillTreeResponse`（契约扩展）**
+
+```json
+{
+  "slug": "entry-skill",
+  "gitRef": "main@abc1234",
+  "resolvedCommitSha": "abc1234567890abcdef",
+  "path": "scripts",
+  "entries": [
+    { "name": "run.sh", "path": "scripts/run.sh", "type": "file", "sizeBytes": 128, "objectSha": "blo..." },
+    { "name": "lib", "path": "scripts/lib", "type": "dir", "objectSha": "tre..." }
+  ]
+}
+```
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `entries[].type` | `"file"` \| `"dir"` | 文件或子目录 |
+| `entries[].path` | string | 相对 Skill 根路径 |
+| `entries[].sizeBytes` | number | 可选；目录可省略 |
+| `entries[].objectSha` | string | 可选；Git blob/tree id |
+
+**Errors**
+
+| HTTP | code | 场景 |
+|------|------|------|
+| 400 | `INVALID_REQUEST` | 缺少 `gitRef` |
+| 404 | `SKILL_NOT_FOUND` | slug 无效 |
+| 404 | `PATH_NOT_FOUND` | path 非目录或不存在 |
+| 401 | `AUTH_REQUIRED` | 启用认证且未登录 |
+| 503 | `GIT_REMOTE_UNAVAILABLE` | 无法读 tree |
+
+---
+
+### 5.13 GET `/skills/{slug}/blob`
+
+**用途：** Browser **文件预览**（类似 GitHub blob view）：Markdown / 文本 / 可识别语言的源码高亮由前端完成；Service 返回 **原始内容** 与类型元数据。
+
+**Git 语义：**
+
+- 在 `gitRef` 解析的 commit 上，读取 `path` 对应 **Git blob** 快照（不可变内容）。
+- 大文件：超过 `maxBytes`（Service 配置，建议默认 **512 KiB**，可响应头 `X-Zoo-Max-Blob-Bytes` 告知）时 `truncated: true`，`content` 仅前 N 字节。
+
+**Query**
+
+| 参数 | 必填 | 说明 |
+|------|------|------|
+| `gitRef` | 是 | pin 版本 |
+| `path` | 是 | 文件相对路径，如 `SKILL.md` |
+| `encoding` | 否 | 默认 `utf-8`；二进制请求 `base64` |
+
+**Response `200` — `SkillBlobResponse`（契约扩展）**
+
+```json
+{
+  "slug": "entry-skill",
+  "gitRef": "main@abc1234",
+  "resolvedCommitSha": "abc1234567890abcdef",
+  "path": "SKILL.md",
+  "content": "# Entry Skill\n\n...",
+  "encoding": "utf-8",
+  "contentType": "text/markdown",
+  "language": "markdown",
+  "sizeBytes": 2048,
+  "truncated": false,
+  "maxBytes": 524288
+}
+```
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `contentType` | string | MIME，如 `text/plain`、`text/markdown`、`application/json` |
+| `language` | string | 可选；高亮提示：`markdown`、`typescript`、`python`、`shell` 等 |
+| `encoding` | `"utf-8"` \| `"base64"` | 文本 UTF-8 或 Base64（二进制） |
+| `truncated` | boolean | 是否因大小限制截断 |
+| `maxBytes` | number | 本次响应允许的最大字节（便于 UI 提示「下载完整文件」） |
+
+**可选扩展（query `render=html`）：** 对 `text/markdown` 返回额外字段 `renderedHtml`（服务端 CommonMark 渲染）；默认 **不** 渲染，由 Browser 本地渲染即可。
+
+**Errors**
+
+| HTTP | code | 场景 |
+|------|------|------|
+| 400 | `INVALID_REQUEST` | 缺少 `path` / `gitRef` |
+| 404 | `SKILL_NOT_FOUND` | slug 无效 |
+| 404 | `PATH_NOT_FOUND` | 非文件或不存在 |
+| 413 | `BLOB_TOO_LARGE` | 超过硬上限且不允许截断（若实现 strict 模式） |
+| 401 | `AUTH_REQUIRED` | 启用认证 |
+| 503 | `GIT_REMOTE_UNAVAILABLE` | 无法读 blob |
+
+---
+
+### 5.14 认证端点摘要
+
+详细请求/响应见 **§3.2–3.3**。FastAPI 实现建议独立 `auth` router；**本地 dev 可不挂载强制依赖**，与业务路由解耦。
 
 ---
 
