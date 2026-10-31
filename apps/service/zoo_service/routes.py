@@ -1,0 +1,196 @@
+from __future__ import annotations
+
+from typing import Optional
+
+from fastapi import APIRouter, HTTPException, Query, Request
+
+from zoo_service import store
+from zoo_service.schemas import (
+    ApiErrorBody,
+    AuthMeResponse,
+    AuthUser,
+    DownloadSkillsRequest,
+    DownloadSkillsResponse,
+    GetSkillResponse,
+    GetSubmissionResponse,
+    ListSkillsResponse,
+    ListSubmissionsResponse,
+    LoginRequest,
+    LoginResponse,
+    LogoutResponse,
+    PingResponse,
+    ProjectContextInitRequest,
+    ProjectContextInitResponse,
+    ProposeSubmissionRequest,
+    ProposeSubmissionResponse,
+    ReviewActionResponse,
+    SkillBlobResponse,
+    SkillTreeResponse,
+    SyncSkillsRequest,
+    SyncSkillsResponse,
+)
+
+router = APIRouter()
+
+DEV_TOKEN = "dev-token"
+DEV_USER = AuthUser(id="u-dev", display_name="Developer", roles=["developer", "maintainer"])
+
+
+def error(status: int, message: str, code: str) -> HTTPException:
+    return HTTPException(
+        status_code=status,
+        detail=ApiErrorBody(error=message, code=code).model_dump(by_alias=True),
+    )
+
+
+@router.get("/ping", response_model=PingResponse)
+@router.get("/health", response_model=PingResponse)
+def ping() -> PingResponse:
+    return store.get_ping()
+
+
+@router.get("/skills", response_model=ListSkillsResponse)
+def skills_list() -> ListSkillsResponse:
+    return ListSkillsResponse(skills=store.list_skills())
+
+
+@router.get("/skills/{slug}", response_model=GetSkillResponse)
+def skill_get(slug: str) -> GetSkillResponse:
+    skill = store.get_skill(slug)
+    if not skill:
+        raise error(404, "Skill not found", "SKILL_NOT_FOUND")
+    return GetSkillResponse(skill=skill)
+
+
+@router.get("/skills/{slug}/tree", response_model=SkillTreeResponse)
+def skill_tree(
+    slug: str,
+    git_ref: str = Query(alias="gitRef"),
+    path: str = "",
+    recursive: bool = False,
+) -> SkillTreeResponse:
+    if not git_ref:
+        raise error(400, "gitRef is required", "INVALID_REQUEST")
+    try:
+        return store.skill_tree(slug, git_ref, path, recursive=recursive)
+    except LookupError as exc:
+        if str(exc) == "skill":
+            raise error(404, "Skill not found", "SKILL_NOT_FOUND") from exc
+        raise error(404, "Path not found", "PATH_NOT_FOUND") from exc
+
+
+@router.get("/skills/{slug}/blob", response_model=SkillBlobResponse)
+def skill_blob(
+    slug: str,
+    git_ref: str = Query(alias="gitRef"),
+    path: str = Query(...),
+    encoding: str = "utf-8",
+) -> SkillBlobResponse:
+    if not git_ref or not path:
+        raise error(400, "gitRef and path are required", "INVALID_REQUEST")
+    try:
+        return store.skill_blob(slug, git_ref, path, encoding=encoding)
+    except LookupError as exc:
+        if str(exc) == "skill":
+            raise error(404, "Skill not found", "SKILL_NOT_FOUND") from exc
+        raise error(404, "Path not found", "PATH_NOT_FOUND") from exc
+
+
+@router.post("/skills/download", response_model=DownloadSkillsResponse)
+def skills_download(body: DownloadSkillsRequest) -> DownloadSkillsResponse:
+    return store.download_skills(body)
+
+
+@router.post("/skills/sync", response_model=SyncSkillsResponse)
+def skills_sync(body: SyncSkillsRequest) -> SyncSkillsResponse:
+    return store.sync_skills(body)
+
+
+@router.post("/projects/context-init", response_model=ProjectContextInitResponse)
+def project_context_init(body: ProjectContextInitRequest) -> ProjectContextInitResponse:
+    return store.init_project_context(body)
+
+
+@router.post("/submissions/propose", response_model=ProposeSubmissionResponse)
+def submissions_propose(body: ProposeSubmissionRequest) -> ProposeSubmissionResponse:
+    if not store.get_skill(body.skill_name):
+        raise error(404, "Skill not found", "SKILL_NOT_FOUND")
+    return store.propose_submission(body)
+
+
+@router.get("/submissions", response_model=ListSubmissionsResponse)
+def submissions_list() -> ListSubmissionsResponse:
+    return ListSubmissionsResponse(submissions=store.list_submissions())
+
+
+@router.get("/submissions/{submission_id}", response_model=GetSubmissionResponse)
+def submission_get(submission_id: str) -> GetSubmissionResponse:
+    submission = store.get_submission(submission_id)
+    if not submission:
+        raise error(404, "Submission not found", "SUBMISSION_NOT_FOUND")
+    return GetSubmissionResponse(submission=submission)
+
+
+@router.post("/submissions/{submission_id}/accept", response_model=ReviewActionResponse)
+def submission_accept(submission_id: str) -> ReviewActionResponse:
+    try:
+        return store.accept_submission(submission_id)
+    except KeyError as exc:
+        raise error(404, "Submission not found", "SUBMISSION_NOT_FOUND") from exc
+
+
+@router.post("/submissions/{submission_id}/fork", response_model=ReviewActionResponse)
+def submission_fork(submission_id: str) -> ReviewActionResponse:
+    try:
+        return store.fork_submission(submission_id)
+    except KeyError as exc:
+        raise error(404, "Submission not found", "SUBMISSION_NOT_FOUND") from exc
+
+
+@router.post("/auth/login", response_model=LoginResponse)
+def auth_login(body: LoginRequest) -> LoginResponse:
+    if body.username == "dev" and body.password == "dev":
+        return LoginResponse(
+            access_token=DEV_TOKEN,
+            expires_in=3600,
+            user=DEV_USER,
+        )
+    raise error(401, "Invalid credentials", "AUTH_REQUIRED")
+
+
+def _user_from_request(request: Request) -> Optional[AuthUser]:
+    auth = request.headers.get("authorization", "")
+    if auth.lower().startswith("bearer ") and auth.split(" ", 1)[1].strip() == DEV_TOKEN:
+        return DEV_USER
+    return None
+
+
+@router.get("/auth/me", response_model=AuthMeResponse)
+def auth_me(request: Request) -> AuthMeResponse:
+    user = _user_from_request(request)
+    if not user:
+        raise error(401, "Unauthorized", "AUTH_REQUIRED")
+    return AuthMeResponse(user=user)
+
+
+@router.post("/auth/logout", response_model=LogoutResponse)
+def auth_logout() -> LogoutResponse:
+    return LogoutResponse()
+
+
+@router.get("/auth/oauth/{provider}/authorize")
+def oauth_authorize(provider: str):
+    raise error(
+        501,
+        f"OAuth provider '{provider}' not configured (stub)",
+        "NOT_IMPLEMENTED",
+    )
+
+
+@router.get("/auth/oauth/{provider}/callback")
+def oauth_callback(provider: str):
+    raise error(
+        501,
+        f"OAuth callback for '{provider}' not configured (stub)",
+        "NOT_IMPLEMENTED",
+    )

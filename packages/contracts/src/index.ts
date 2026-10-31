@@ -97,3 +97,82 @@ export interface ApiErrorBody {
   error: string
   code?: string
 }
+
+/** GET /skills/{slug} wrapper */
+export interface GetSkillResponse {
+  skill: SkillSummary
+}
+
+/** GET /submissions/{id} wrapper */
+export interface GetSubmissionResponse {
+  submission: GitSubmission
+}
+
+/** GET /skills list wrapper */
+export interface ListSkillsResponse {
+  skills: SkillSummary[]
+}
+
+/** GET /submissions list wrapper */
+export interface ListSubmissionsResponse {
+  submissions: GitSubmission[]
+}
+
+/** Skill repo directory entry at a gitRef (Browser file tree). */
+export interface SkillTreeEntry {
+  name: string
+  path: string
+  type: 'file' | 'dir'
+  sizeBytes?: number
+  objectSha?: string
+}
+
+export interface SkillTreeResponse {
+  slug: string
+  gitRef: string
+  resolvedCommitSha: string
+  path: string
+  entries: SkillTreeEntry[]
+}
+
+/** Skill file blob preview at gitRef + path. */
+export interface SkillBlobResponse {
+  slug: string
+  gitRef: string
+  resolvedCommitSha: string
+  path: string
+  content: string
+  encoding: 'utf-8' | 'base64'
+  contentType: string
+  language?: string
+  sizeBytes: number
+  truncated: boolean
+  maxBytes: number
+}
+
+export interface LoginRequest {
+  username?: string
+  email?: string
+  password?: string
+}
+
+export interface AuthUser {
+  id: string
+  displayName: string
+  roles?: string[]
+}
+
+export interface LoginResponse {
+  accessToken: string
+  tokenType: 'Bearer'
+  expiresIn?: number
+  user?: AuthUser
+}
+
+export interface AuthMeResponse {
+  user: AuthUser
+}
+
+export interface LogoutResponse {
+  ok: true
+}

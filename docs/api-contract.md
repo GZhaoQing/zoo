@@ -731,6 +731,7 @@ CLI：`ZOO_TOKEN` 或 `login` 后写入本地凭据；Browser：内存 / httpOnl
 | 403 | 无权限（maintainer 操作） |
 | 404 | 资源不存在 |
 | 409 | Git/PR 冲突或状态不允许 |
+| 413 | 实体过大（blob 严格模式） |
 | 503 | Git remote / 托管不可用 |
 
 ---
@@ -779,6 +780,34 @@ sequenceDiagram
   Dev->>Dev: git fetch && merge to pinned refs
 ```
 
+### 7.1 Browser：Skill 文件浏览（只读）
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant Web as Browser
+  participant Svc as Service (FastAPI)
+  participant Git as Git remote
+
+  opt optional login (dev 可跳过)
+    Web->>Svc: POST /auth/login
+    Svc-->>Web: LoginResponse (Bearer)
+  end
+
+  Web->>Svc: GET /skills/{slug}? 
+  Note over Web,Svc: 或列表已有 gitRef
+  Web->>Svc: GET /skills/{slug}/tree?gitRef=&path=
+  Svc->>Git: ls-tree @ resolvedCommitSha
+  Git-->>Svc: tree entries
+  Svc-->>Web: SkillTreeResponse
+
+  Web->>Svc: GET /skills/{slug}/blob?gitRef=&path=SKILL.md
+  Svc->>Git: read blob @ path
+  Git-->>Svc: bytes
+  Svc-->>Web: SkillBlobResponse (contentType, truncated)
+  Web->>Web: render markdown / highlight
+```
+
 ---
 
 ## 8. 与 `@zoo-v5/contracts` / Pydantic 的对照
@@ -790,6 +819,12 @@ sequenceDiagram
 |----------------|----------|
 | `PingResponse` | `/health`, `/ping` |
 | `SkillSummary` | `/skills`, `/skills/{slug}` |
+| `SkillTreeResponse` / `SkillTreeEntry` | `/skills/{slug}/tree` |
+| `SkillBlobResponse` | `/skills/{slug}/blob` |
+| `LoginRequest` / `LoginResponse` | `/auth/login` |
+| `AuthMeResponse` | `/auth/me` |
+| `LogoutResponse` | `/auth/logout` |
+| （占位）OAuth callback | `/auth/oauth/{provider}/*` |
 | `DownloadSkillsRequest/Response` | `/skills/download` |
 | `SyncSkillsRequest/Response` | `/skills/sync` |
 | `ProposeSubmissionRequest/Response` | `/submissions/propose` |
@@ -802,6 +837,9 @@ sequenceDiagram
 
 - `GetSubmissionResponse { submission: GitSubmission }`
 - `SyncSkillsResponse.gitRefs?: Record<string, string>`
+- `SkillTreeEntry`、`SkillTreeResponse`
+- `SkillBlobResponse`（含 `truncated`、`maxBytes`、`language`）
+- `LoginRequest`、`LoginResponse`、`AuthMeResponse`、`LogoutResponse`
 - 错误码常量枚举或 union type（TS）；Python 可用 `Literal` / `StrEnum`
 
 ---
@@ -814,10 +852,15 @@ sequenceDiagram
 4. **propose 前置条件：** 是否强制 `branch` 已 push？Service 是否校验 `headCommitSha` 与 skill 路径有关？
 5. **PR 托管：** GitHub / GitLab / 纯 Git 无 PR — `kind: pr | mr` 与 `id` 映射规则？
 6. **fork 产物：** 新 org/repo 还是仅新 branch？CLI 如何发现 fork remote？
-7. **认证：** Bearer 签发方、maintainer 角色绑定方式；CLI 凭据存储。
+7. **认证：** Bearer 签发方、maintainer 角色绑定；CLI 凭据存储；**OAuth provider 列表**；login 是否与 SSO 合并。
 8. **分页：** `GET /skills`、`GET /submissions` 是否需要 `cursor` / `limit`？
 9. **Webhook：** merge 完成后是否通知 CLI/Browser（Out of band）还是仅依赖 sync？
 10. **FastAPI 工程布局：** Python 依赖管理（uv/poetry）、与 pnpm monorepo 的编排方式（`pnpm dev:service` 是否改为 `uvicorn` 包装脚本）。
+11. **Skill 仓库布局：** Skill 在 monorepo 的子路径 prefix（如 `skills/{slug}/`）如何映射到 `path`？
+12. **`/tree` recursive：** 默认单层 listing vs 递归；大仓库分页 cursor？
+13. **Blob 截断：** 默认 512 KiB 是否合适；截断时是否提供 `GET` 流式下载或 presigned URL？
+14. **Markdown 渲染：** 仅客户端渲染 vs 服务端 `renderedHtml`（XSS  sanitize 责任）？
+15. **二进制文件：** 是否一律 `base64` + `contentType`，还是 302 到 object storage？
 
 ---
 

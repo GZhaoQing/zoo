@@ -10,7 +10,7 @@
 |------|-----|---------------------|
 | **Entry skill** | New project | One entry skill + CLI help to initialize agent context (`POST /api/projects/context-init`). |
 | **Skill tuning** | Developer | Refine skills locally, then **`zoo pr propose`** to open a Git-backed PR/MR-style submission. |
-| **Maintainers** | Maintainer | **Accept** → merge; **fork** → new branch/repo fork (`POST /api/submissions/review`). |
+| **Maintainers** | Maintainer | **Accept** → merge; **fork** → fork (`POST /api/submissions/{id}/accept` \| `/fork`). |
 
 **Versioning:** Git is the source of truth (commits, branches, PR/MR review). There is no parallel custom version table — submissions map to branches and SHAs; accept merges; fork creates a forked line of history.
 
@@ -29,7 +29,7 @@
        ┌─────────────────┐
        │     Service     │
        │  apps/service   │
-       │  Hono + Node    │
+       │  FastAPI + Py   │
        └────────┬────────┘
                 │
        ┌────────▼────────┐
@@ -46,7 +46,7 @@ Shared request/response types live in **`@zoo-v5/contracts`** and are used by th
 | Path | Package | Role |
 |------|---------|------|
 | `apps/web` | `@zoo-v5/web` | Browser UI (Vue 3, Tailwind v4, shadcn-vue) |
-| `apps/service` | `@zoo-v5/service` | HTTP API (default port **43124**) |
+| `apps/service` | `@zoo-v5/service` | HTTP API — **FastAPI** + Pydantic v2 (default port **43124**) |
 | `apps/cli` | `@zoo-v5/cli` | `zoo` CLI |
 | `packages/contracts` | `@zoo-v5/contracts` | API types |
 
@@ -54,18 +54,21 @@ Shared request/response types live in **`@zoo-v5/contracts`** and are used by th
 
 ### Prerequisites
 
-- Node.js 20+
-- pnpm
+- Node.js 20+ and **pnpm** (web + CLI)
+- **Python 3.11+** (service)
+- Python deps: **`uv`** (recommended) or **`pip`** + venv
 
 ### Install
 
 ```bash
 pnpm install
+cd apps/service && python3 -m pip install -e .
+# or: uv sync   (from apps/service, if using uv)
 ```
 
 ### Development
 
-Terminal A — API:
+Terminal A — API (FastAPI / uvicorn):
 
 ```bash
 pnpm dev:service
@@ -123,10 +126,17 @@ zoo-v5 是 **Skill 管理与协作** 产品：以 Skill 库为核心，附带脚
 - **版本与评审**：以 **Git** 为准（提交、分支、PR/MR），不用独立版本表；提交对应分支与 commit；接受即合并；分叉即 fork 新分支/仓库（当前为占位实现）。
 - **三层架构**：浏览器（Vue + shadcn-vue）、CLI（`zoo`）、服务（Hono API），共用 `@zoo-v5/contracts` 类型。
 
+### 环境要求
+
+- Node.js 20+、pnpm（Web / CLI）
+- Python 3.11+（Service）
+- 推荐 **uv** 管理 Python 依赖；亦可用 `pip install -e apps/service`
+
 ### 安装
 
 ```bash
 pnpm install
+cd apps/service && python3 -m pip install -e .
 ```
 
 ### 本地运行
