@@ -2,7 +2,10 @@
 
 **版本：** 0.1（文档草案）  
 **受众：** Browser（`apps/web`）、CLI（`apps/cli`）共用同一 Service  
-**类型来源：** 以 [`@zoo-v5/contracts`](../../packages/contracts/src/index.ts) 为准；本文档在必要时**扩展**字段，扩展项在文末「待决问题」中标注。
+**HTTP 契约：** 本文档定义的 **path、method、JSON 字段与 Git 语义** 为权威；与实现语言无关。  
+**Service 实现目标：** **FastAPI（Python）** + **Pydantic v2** 模型（请求/响应校验、OpenAPI 文档）。  
+**类型来源（客户端）：** 以 [`@zoo-v5/contracts`](../../packages/contracts/src/index.ts)（TypeScript）为准；Service 侧 Pydantic 模型须与 JSON **字段名与形状一致**（camelCase 字段见 §2）。扩展字段在文末「待决问题」标注。  
+**临时实现：** 仓库内 `apps/service` 当前为 **Hono（Node）stub**，仅用于联调 Browser/CLI；**在用户确认本契约后**，将替换为 FastAPI 实现，**不改变** 对外 HTTP JSON。
 
 ---
 
@@ -47,6 +50,24 @@
 | CLI | `download` / `sync` / `pr propose`；本地 Git 操作（commit、push）在 CLI 或 Git 工具中完成，再调 Service 注册提案。 |
 | Browser | 列表、评审 UI；同一 REST 契约，不重复业务规则。 |
 
+### 1.4 Service 实现栈（FastAPI）
+
+| 层 | 选型 | 说明 |
+|----|------|------|
+| HTTP 框架 | **FastAPI** | 路由挂载在 `/api`（`APIRouter(prefix="/api")` 或等价结构） |
+| 模型 | **Pydantic `BaseModel`** | 与本文 JSON 一一对应；例：`PingResponse`、`SkillSummary`、`DownloadSkillsRequest` |
+| 文档 | OpenAPI / Swagger | FastAPI 自动生成；应与本文端点表一致，差异视为 bug |
+| Git 集成 | Python Git 库 / 托管 API | 实现细节不在契约内；行为须符合 §1 Git 语义 |
+| 客户端类型 | `@zoo-v5/contracts`（TS） | Browser + CLI 继续引用 TS；**不**要求 CLI/Web 使用 Pydantic |
+
+**Pydantic 与 TypeScript 同步原则：**
+
+- 同一端点的 request/response **JSON 序列化结果** 与 `@zoo-v5/contracts` 一致（含 optional 字段、枚举字符串如 `status: "open" | "merged" | "forked"`）。
+- 错误响应统一为 `ApiErrorBody` 形状（见 §6）；FastAPI 可用 `HTTPException(detail=...)` 或自定义 handler 输出 `{ "error", "code" }`。
+- 契约变更流程：先更新 **本文档** → 更新 **`@zoo-v5/contracts`** → 更新 **Pydantic 模型** → 再改 FastAPI 路由；Hono stub 在 FastAPI 落地前可滞后，但不得长期偏离已批准契约。
+
+**迁移说明：** 当前 monorepo 中的 **Hono stub 为临时方案**；契约评审通过后，以 FastAPI Service **替换** `apps/service` 的 Node 实现，端口与 `/api` 前缀保持不变（默认 `43124`），Browser 代理与 CLI `ZOO_API_URL` 无需因框架切换而改 JSON。
+
 ---
 
 ## 2. 通用约定
@@ -59,6 +80,8 @@
 | 成功 HTTP | `200 OK`（创建类操作亦可用 `201`，实现统一即可） |
 | 错误体 | `ApiErrorBody`：`{ "error": string, "code"?: string }` |
 | CORS | Browser 开发期允许；生产由部署策略决定 |
+| JSON 字段命名 | 契约与 `@zoo-v5/contracts` 使用 **camelCase**（如 `gitRef`、`headCommitSha`）；FastAPI/Pydantic 需配置 alias 或 `model_config` 以保持 wire JSON 不变 |
+| OpenAPI | FastAPI 生成的 schema 以本文档 + contracts 为准，不仅以 stub 为准 |
 
 ---
 
@@ -95,7 +118,7 @@ CLI 与 Browser 使用同一 token 来源（环境变量 `ZOO_TOKEN` / 登录会
 | POST | `/submissions/{id}/fork` | Maintainer/策略允许时 fork | 见 §5.10 |
 | POST | `/projects/context-init` | 新项目 entry skill 初始化（可选） | `ProjectContextInitRequest` → `ProjectContextInitResponse` |
 
-> **实现注记：** 当前 stub 将 accept/fork 合并为 `POST /submissions/review` + `ReviewActionRequest.action`。目标契约以 **`/accept` 与 `/fork` 分立** 为准；迁移期可同时支持 review 端点（见 §9）。
+> **实现注记：** **目标 Service 为 FastAPI**；当前 **Hono（Node）stub** 将 accept/fork 合并为 `POST /submissions/review` + `ReviewActionRequest.action`。目标契约以 **`/accept` 与 `/fork` 分立** 为准；FastAPI 实现应直接采用目标路径；Hono stub 在替换前可保留 review 端点（见 §9）。
 
 ---
 
@@ -529,7 +552,7 @@ sequenceDiagram
   autonumber
   participant Dev as Developer (CLI)
   participant Web as Browser
-  participant Svc as Service
+  participant Svc as Service (FastAPI target)
   participant Git as Git remote / PR host
 
   Dev->>Svc: POST /skills/download { all | name }
@@ -566,9 +589,12 @@ sequenceDiagram
 
 ---
 
-## 8. 与 `@zoo-v5/contracts` 的对照
+## 8. 与 `@zoo-v5/contracts` / Pydantic 的对照
 
-| contracts 类型 | 文档端点 |
+**TypeScript（Browser、CLI）：** `@zoo-v5/contracts`  
+**Python（Service 目标）：** 与下表同名的 Pydantic 模型（建议包路径如 `apps/service` 内 `schemas/` 或 `models/`，具体布局待 FastAPI 落地时定）
+
+| contracts / Pydantic 类型 | 文档端点 |
 |----------------|----------|
 | `PingResponse` | `/health`, `/ping` |
 | `SkillSummary` | `/skills`, `/skills/{slug}` |
@@ -580,11 +606,11 @@ sequenceDiagram
 | `ProjectContextInitRequest/Response` | `/projects/context-init` |
 | `ApiErrorBody` | 所有 4xx/5xx JSON 错误 |
 
-**建议在 contracts 中后续增加（文档已用）：**
+**建议在 `@zoo-v5/contracts` 与 Pydantic 中同步增加（文档已用）：**
 
 - `GetSubmissionResponse { submission: GitSubmission }`
 - `SyncSkillsResponse.gitRefs?: Record<string, string>`
-- 错误码常量枚举或 union type
+- 错误码常量枚举或 union type（TS）；Python 可用 `Literal` / `StrEnum`
 
 ---
 
@@ -599,7 +625,8 @@ sequenceDiagram
 7. **认证：** Bearer 签发方、maintainer 角色绑定方式；CLI 凭据存储。
 8. **分页：** `GET /skills`、`GET /submissions` 是否需要 `cursor` / `limit`？
 9. **Webhook：** merge 完成后是否通知 CLI/Browser（Out of band）还是仅依赖 sync？
+10. **FastAPI 工程布局：** Python 依赖管理（uv/poetry）、与 pnpm monorepo 的编排方式（`pnpm dev:service` 是否改为 `uvicorn` 包装脚本）。
 
 ---
 
-*本文档仅描述契约，不改变运行时行为；实现迭代时请先更新 `@zoo-v5/contracts` 再改 Service/CLI/Web。*
+*本文档描述 HTTP 契约与 FastAPI 实现目标；**不在契约批准前** 用 FastAPI 替换 Hono stub。批准后：更新 `@zoo-v5/contracts` → Pydantic 模型 → FastAPI 路由；Browser/CLI 仅随 JSON 变更而改。*
