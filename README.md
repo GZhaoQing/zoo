@@ -86,7 +86,7 @@ Or both:
 pnpm dev
 ```
 
-- Web: [http://localhost:43123](http://localhost:43123) — skill list + review stubs, `/api/ping` status  
+- Web: [http://localhost:43123](http://localhost:43123) — skill list → file tree + markdown/code preview (`/skills/:slug`)
 - API: [http://localhost:43124/api/ping](http://localhost:43124/api/ping)
 
 **Service Git backend:** set **`ZOO_SKILLS_GIT_DIR`** to an absolute path of a local skills repository (see [`apps/service/README.md`](apps/service/README.md)). Create a sample with `bash apps/service/scripts/init_sample_skills_repo.sh /path/to/zoo-skills-sample`.
@@ -163,7 +163,7 @@ cd apps/service && python3 -m pip install -e .
 
 ```bash
 pnpm dev:service   # 端口 43124（需 export ZOO_SKILLS_GIT_DIR=…）
-pnpm dev:web       # 端口 43123，/api 代理到服务
+pnpm dev:web       # 端口 43123；首页进入 skill，浏览文件树与预览
 # 或 pnpm dev 同时启动 web + service
 ```
 
