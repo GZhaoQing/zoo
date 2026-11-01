@@ -94,12 +94,14 @@ pnpm dev
 ### CLI (service must be running)
 
 ```bash
-pnpm cli -- ping
-pnpm cli -- skills download --all
-pnpm cli -- skills download --name entry-skill
-pnpm cli -- sync
-pnpm cli -- pr propose --skill entry-skill --branch tune/welcome --title "Refine copy"
+pnpm zoo ping
+pnpm zoo skills download --all
+pnpm zoo skills download --name entry-skill
+pnpm zoo sync
+pnpm zoo pr propose --skill entry-skill --branch tune/welcome --title "Refine copy"
 ```
+
+After `pnpm build`, you can also run **`pnpm exec zoo --help`** (uses the `zoo` bin from `@zoo-v5/cli`).
 
 Override API base: `ZOO_API_URL=http://localhost:43124/api`
 
@@ -112,10 +114,10 @@ Override API base: `ZOO_API_URL=http://localhost:43124/api`
 
 ```bash
 export ZOO_SKILLS_GIT_DIR=/path/to/zoo-skills-sample
-pnpm cli -- skills download --all
-pnpm cli -- sync
+pnpm zoo skills download --all
+pnpm zoo sync
 # Edit skills/<slug>/ on a branch inside $ZOO_SKILLS_GIT_DIR, commit, then:
-pnpm cli -- pr propose --skill entry-skill --branch tune/my-edit --title "My change"
+pnpm zoo pr propose --skill entry-skill --branch tune/my-edit --title "My change"
 ```
 
 See [`apps/cli/README.md`](apps/cli/README.md).
@@ -170,12 +172,12 @@ pnpm dev:web       # 端口 43123；首页进入 skill，浏览文件树与预�
 ### CLI 命令
 
 ```bash
-pnpm cli -- ping
+pnpm zoo ping
 export ZOO_SKILLS_GIT_DIR=/path/to/zoo-skills-sample
-pnpm cli -- skills download --all
-pnpm cli -- sync
+pnpm zoo skills download --all
+pnpm zoo sync
 # 在 $ZOO_SKILLS_GIT_DIR 内分支上修改 skills/<slug>/ 并 commit 后：
-pnpm cli -- pr propose --skill entry-skill --branch tune/my-edit --title "优化文案"
+pnpm zoo pr propose --skill entry-skill --branch tune/my-edit --title "优化文案"
 ```
 
 ### 构建

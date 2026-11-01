@@ -8,7 +8,10 @@
     "dev:web": "pnpm --filter @zoo-v5/web dev",
     "dev:service": "pnpm --filter @zoo-v5/service dev",
     "build": "pnpm -r build",
-    "cli": "pnpm --filter @zoo-v5/cli start"
+    "zoo": "pnpm --filter @zoo-v5/cli start"
+  },
+  "devDependencies": {
+    "@zoo-v5/cli": "workspace:*"
   },
   "packageManager": "pnpm@10.33.4"
 }

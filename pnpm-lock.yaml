@@ -6,7 +6,11 @@ settings:
 
 importers:
 
-  .: {}
+  .:
+    devDependencies:
+      '@zoo-v5/cli':
+        specifier: workspace:*
+        version: link:apps/cli
 
   apps/cli:
     dependencies:

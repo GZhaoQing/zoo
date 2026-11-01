@@ -1,6 +1,16 @@
 # @zoo-v5/cli
 
-`zoo` — citty CLI for the zoo-v5 service.
+User-facing command: **`zoo`** (citty CLI for the zoo-v5 service).
+
+## How to run
+
+| Context | Command |
+|---------|---------|
+| Monorepo root (dev, via tsx) | `pnpm zoo ping`, `pnpm zoo sync`, … |
+| After `pnpm build` | `pnpm exec zoo --help` or `node_modules/.bin/zoo` |
+| From `apps/cli` | `pnpm start -- ping` (same as `zoo ping`) |
+
+The npm **`bin`** field registers the executable name **`zoo`** → `dist/index.js` (requires `pnpm build` in `apps/cli`).
 
 ## Environment
 
@@ -14,19 +24,18 @@
 ## Commands
 
 ```bash
-# Service up + sample repo (see apps/service/scripts/init_sample_skills_repo.sh)
 export ZOO_SKILLS_GIT_DIR=/path/to/zoo-skills-sample
 export ZOO_API_URL=http://localhost:43124/api
 
-pnpm start -- ping
-pnpm start -- skills download --all
-pnpm start -- sync
-pnpm start -- sync --name entry-skill
+pnpm zoo ping
+pnpm zoo skills download --all
+pnpm zoo sync
+pnpm zoo sync --name entry-skill
 
 # After editing skills/entry-skill/ on a branch in ZOO_SKILLS_GIT_DIR:
 git checkout -b tune/entry-skill-copy
 # … edit, git add, git commit …
-pnpm start -- pr propose --skill entry-skill --branch tune/entry-skill-copy --title "Improve entry copy"
+pnpm zoo pr propose --skill entry-skill --branch tune/entry-skill-copy --title "Improve entry copy"
 ```
 
 ### Limitations
