@@ -25,3 +25,25 @@ export async function initBareRemote(bareDir: string, sourceRepo: string): Promi
   await runGitGlobal(['-C', sourceRepo, 'remote', 'add', 'origin', path.resolve(bareDir)])
   await runGitGlobal(['-C', sourceRepo, 'push', '-u', 'origin', 'main'])
 }
+
+/** Feature branch with a commit under skills/entry-skill/ for pr propose flows. */
+export async function addTuneBranch(repoDir: string, branch = 'tune/entry'): Promise<void> {
+  await runGitGlobal(['-C', repoDir, 'checkout', '-b', branch])
+  await fs.appendFile(
+    path.join(repoDir, 'skills', 'entry-skill', 'SKILL.md'),
+    '\nAcceptance tune line.\n',
+  )
+  await runGitGlobal(['-C', repoDir, 'add', '.'])
+  await runGitGlobal(['-C', repoDir, 'commit', '-m', 'acceptance tune'])
+}
+
+export async function writeZooConfig(
+  projectDir: string,
+  config: Record<string, unknown>,
+): Promise<void> {
+  await fs.mkdir(path.join(projectDir, '.zoo'), { recursive: true })
+  await fs.writeFile(
+    path.join(projectDir, '.zoo', 'config.json'),
+    `${JSON.stringify(config, null, 2)}\n`,
+  )
+}

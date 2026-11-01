@@ -9,7 +9,7 @@ const main = defineCommand({
   meta: {
     name: 'zoo',
     description:
-      'zoo-v5 CLI — skill library download, sync, and Git-backed PR proposals.',
+      'zoo-v5 CLI — skill library (client-server, local Git, or hosted remote).',
   },
   subCommands: {
     ping: pingCommand,
@@ -19,4 +19,9 @@ const main = defineCommand({
   },
 })
 
-runMain(main)
+void runMain(main).finally(() => {
+  const code = process.exitCode ?? 0
+  if (code !== 0) {
+    process.exit(code)
+  }
+})
