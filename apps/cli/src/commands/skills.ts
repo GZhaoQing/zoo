@@ -1,19 +1,15 @@
-import type { DownloadSkillsResponse } from '@zoo-v5/contracts'
 import { defineCommand } from 'citty'
 import consola from 'consola'
-import { apiFetch } from '../client.js'
-import { resolveSkillsWorkspaceDir } from '../config.js'
-import { skillsWorkspaceDirArg } from '../lib/cli-args.js'
-import {
-  materializeSkill,
-  updateManifestFromDownload,
-} from '../lib/workspace.js'
+import { requireSkillsGitDir } from '../config/runtime-config.js'
+import { resolveBackend } from '../backend/resolve.js'
+import { backendCliArgs } from '../lib/cli-args.js'
+import { applyDownloadToWorkspace, resolveLocalSkillsRoot } from '../lib/workspace-ops.js'
 
 export const skillsDownloadCommand = defineCommand({
   meta: {
     name: 'download',
     description:
-      'Download skills from the service and materialize into the local workspace (Git archive at pinned gitRefs).',
+      'Download skills and materialize into the local workspace (Git archive at pinned gitRefs).',
   },
   args: {
     all: {
@@ -24,7 +20,7 @@ export const skillsDownloadCommand = defineCommand({
       type: 'string',
       description: 'Download a single skill by slug or display name.',
     },
-    dir: skillsWorkspaceDirArg,
+    ...backendCliArgs,
   },
   run: async ({ args }) => {
     if (!args.all && !args.name) {
@@ -34,10 +30,9 @@ export const skillsDownloadCommand = defineCommand({
     }
 
     try {
-      const data = await apiFetch<DownloadSkillsResponse>('/skills/download', {
-        method: 'POST',
-        body: JSON.stringify({ all: args.all, name: args.name }),
-      })
+      const { ctx, backend } = await resolveBackend({ mode: args.mode })
+      requireSkillsGitDir(ctx)
+      const data = await backend.downloadSkills({ all: args.all, name: args.name })
 
       if (data.downloaded.length === 0) {
         consola.warn(data.message)
@@ -45,20 +40,13 @@ export const skillsDownloadCommand = defineCommand({
         return
       }
 
-      const localRoot = resolveSkillsWorkspaceDir(args.dir)
-      consola.info(`Materializing into ${localRoot} (ZOO_SKILLS_GIT_DIR archive)...`)
+      const localRoot = resolveLocalSkillsRoot(ctx, args.dir)
+      consola.info(`Mode ${backend.mode}: materializing into ${localRoot}...`)
 
-      for (const slug of data.downloaded) {
-        const gitRef = data.gitRefs[slug]
-        if (!gitRef) {
-          consola.warn(`No gitRef for ${slug}, skipping.`)
-          continue
-        }
-        const dest = await materializeSkill(slug, gitRef, localRoot)
+      await applyDownloadToWorkspace(data, ctx, localRoot, (slug, gitRef, dest) => {
         consola.success(`${slug} @ ${gitRef} → ${dest}`)
-      }
+      })
 
-      await updateManifestFromDownload(data, localRoot)
       consola.info(data.message)
     } catch (e) {
       consola.error(e instanceof Error ? e.message : e)

@@ -1,56 +1,44 @@
-import type { ListSkillsResponse, SyncSkillsResponse } from '@zoo-v5/contracts'
 import { defineCommand } from 'citty'
 import consola from 'consola'
-import { apiFetch } from '../client.js'
-import { resolveSkillsWorkspaceDir, sourceGitDir } from '../config.js'
-import { skillsWorkspaceDirArg } from '../lib/cli-args.js'
-import { materializeSkill, readManifest, writeManifest } from '../lib/workspace.js'
+import { requireSkillsGitDir } from '../config/runtime-config.js'
+import { resolveBackend } from '../backend/resolve.js'
+import { backendCliArgs } from '../lib/cli-args.js'
+import { applySyncToWorkspace, resolveLocalSkillsRoot } from '../lib/workspace-ops.js'
 
 export const syncCommand = defineCommand({
   meta: {
     name: 'sync',
     description:
-      'Pull latest skill refs from the service and refresh local workspace copies (requires ZOO_SKILLS_GIT_DIR).',
+      'Pull latest skill refs and refresh local workspace copies (mode-dependent backend).',
   },
   args: {
     name: {
       type: 'string',
       description: 'Sync only one skill slug (optional).',
     },
-    dir: skillsWorkspaceDirArg,
+    ...backendCliArgs,
   },
   run: async ({ args }) => {
     try {
+      const { ctx, backend } = await resolveBackend({ mode: args.mode })
+      requireSkillsGitDir(ctx)
       const body = args.name ? { names: [args.name] } : {}
-      const data = await apiFetch<SyncSkillsResponse>('/skills/sync', {
-        method: 'POST',
-        body: JSON.stringify(body),
-      })
+      const data = await backend.syncSkills(body)
 
       if (data.synced.length === 0) {
         consola.warn('Nothing to sync.')
         return
       }
 
-      const catalog = await apiFetch<ListSkillsResponse>('/skills')
-      const localRoot = resolveSkillsWorkspaceDir(args.dir)
-      consola.info(`Syncing local workspace ${localRoot}...`)
-      const manifest = await readManifest(localRoot)
-      manifest.sourceGitDir = sourceGitDir()
-      const now = new Date().toISOString()
+      const catalog = await backend.listSkills()
+      const localRoot = resolveLocalSkillsRoot(ctx, args.dir)
+      consola.info(`Mode ${backend.mode}: syncing local workspace ${localRoot}...`)
 
-      for (const slug of data.synced) {
-        const skill = catalog.skills.find((s) => s.slug === slug)
-        if (!skill) {
-          consola.warn(`Slug ${slug} not in catalog, skipping.`)
-          continue
-        }
-        const dest = await materializeSkill(slug, skill.gitRef, localRoot)
-        manifest.skills[slug] = { gitRef: skill.gitRef, updatedAt: now }
-        consola.success(`${slug} @ ${skill.gitRef} → ${dest}`)
-      }
+      const gitRefs = Object.fromEntries(catalog.skills.map((s) => [s.slug, s.gitRef]))
+      await applySyncToWorkspace(data.synced, ctx, localRoot, gitRefs, (slug, gitRef, dest) => {
+        consola.success(`${slug} @ ${gitRef} → ${dest}`)
+      })
 
-      await writeManifest(manifest, localRoot)
       consola.info(data.message)
     } catch (e) {
       consola.error(e instanceof Error ? e.message : e)

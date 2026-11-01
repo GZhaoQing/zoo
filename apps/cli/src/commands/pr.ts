@@ -1,16 +1,16 @@
-import type { ProposeSubmissionResponse } from '@zoo-v5/contracts'
 import { defineCommand } from 'citty'
 import consola from 'consola'
-import { apiFetch } from '../client.js'
-import { resolveSkillsWorkspaceDir, skillRepoPath } from '../config.js'
-import { skillsWorkspaceDirArg } from '../lib/cli-args.js'
+import { requireSkillsGitDir } from '../config/runtime-config.js'
+import { resolveBackend } from '../backend/resolve.js'
+import { backendCliArgs } from '../lib/cli-args.js'
+import { skillRepoPathForPrefix, resolveLocalSkillsRoot } from '../lib/workspace-ops.js'
 import { assertProposePreconditionsWithLog } from '../lib/workspace.js'
 
 export const prProposeCommand = defineCommand({
   meta: {
     name: 'propose',
     description:
-      'Propose skill changes: branch must exist in ZOO_SKILLS_GIT_DIR with commits under skills/<slug>/.',
+      'Propose skill changes: branch must exist in the skills Git repo with commits under skills/<slug>/.',
   },
   args: {
     skill: {
@@ -20,7 +20,7 @@ export const prProposeCommand = defineCommand({
     },
     branch: {
       type: 'string',
-      description: 'Feature branch with your commits (must exist in ZOO_SKILLS_GIT_DIR).',
+      description: 'Feature branch with your commits (must exist in the skills Git repo).',
       required: true,
     },
     title: {
@@ -33,13 +33,16 @@ export const prProposeCommand = defineCommand({
       description: 'Target base branch (default: main).',
       default: 'main',
     },
-    dir: skillsWorkspaceDirArg,
+    ...backendCliArgs,
   },
   run: async ({ args }) => {
     try {
-      const localRoot = resolveSkillsWorkspaceDir(args.dir)
+      const { ctx, backend } = await resolveBackend({ mode: args.mode })
+      requireSkillsGitDir(ctx)
+      const localRoot = resolveLocalSkillsRoot(ctx, args.dir)
+      const repoPath = skillRepoPathForPrefix(args.skill, ctx.skillsPrefix)
       consola.info(
-        `Prep: edit ${skillRepoPath(args.skill)}/ in ZOO_SKILLS_GIT_DIR, commit on branch "${args.branch}", then propose.`,
+        `Mode ${backend.mode}: edit ${repoPath}/ in ${ctx.skillsGitDir}, commit on branch "${args.branch}", then propose.`,
       )
       consola.info(`Local skills workspace: ${localRoot}`)
       await assertProposePreconditionsWithLog(
@@ -48,16 +51,15 @@ export const prProposeCommand = defineCommand({
         args.base,
         (msg) => consola.info(msg),
         localRoot,
+        ctx.skillsGitDir,
+        ctx.skillsPrefix,
       )
 
-      const data = await apiFetch<ProposeSubmissionResponse>('/submissions/propose', {
-        method: 'POST',
-        body: JSON.stringify({
-          skillName: args.skill,
-          branch: args.branch,
-          baseBranch: args.base,
-          title: args.title,
-        }),
+      const data = await backend.proposeSubmission({
+        skillName: args.skill,
+        branch: args.branch,
+        baseBranch: args.base,
+        title: args.title,
       })
 
       consola.success(data.message)
@@ -77,7 +79,7 @@ export const prProposeCommand = defineCommand({
 export const prCommand = defineCommand({
   meta: {
     name: 'pr',
-    description: 'PR/MR-style review proposals for skill changes (local Git branches).',
+    description: 'PR/MR-style review proposals for skill changes (Git branches).',
   },
   subCommands: {
     propose: prProposeCommand,

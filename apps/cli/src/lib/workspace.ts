@@ -4,7 +4,7 @@ import path from 'node:path'
 
 import type { DownloadSkillsResponse } from '@zoo-v5/contracts'
 
-import { localSkillsDir, skillRepoPath, sourceGitDir } from '../config.js'
+import { localSkillsDir } from '../config.js'
 
 export interface WorkspaceManifest {
   version: 1
@@ -24,14 +24,17 @@ export function manifestPath(localRoot = localSkillsDir()): string {
   return path.join(localRoot, MANIFEST)
 }
 
-export async function readManifest(localRoot = localSkillsDir()): Promise<WorkspaceManifest> {
+export async function readManifest(
+  localRoot = localSkillsDir(),
+  sourceGitDirFallback = '',
+): Promise<WorkspaceManifest> {
   try {
     const raw = await fs.readFile(manifestPath(localRoot), 'utf8')
     return JSON.parse(raw) as WorkspaceManifest
   } catch {
     return {
       version: 1,
-      sourceGitDir: sourceGitDir(),
+      sourceGitDir: sourceGitDirFallback,
       skills: {},
     }
   }
@@ -48,9 +51,10 @@ export async function writeManifest(
 export async function updateManifestFromDownload(
   data: DownloadSkillsResponse,
   localRoot = localSkillsDir(),
+  sourceGitDirValue = '',
 ): Promise<void> {
-  const manifest = await readManifest(localRoot)
-  manifest.sourceGitDir = sourceGitDir()
+  const manifest = await readManifest(localRoot, sourceGitDirValue)
+  manifest.sourceGitDir = sourceGitDirValue
   const now = new Date().toISOString()
   for (const slug of data.downloaded) {
     const gitRef = data.gitRefs[slug]
@@ -59,6 +63,11 @@ export async function updateManifestFromDownload(
     }
   }
   await writeManifest(manifest, localRoot)
+}
+
+export interface MaterializeOptions {
+  gitDir: string
+  skillsPrefix: string
 }
 
 export function parseGitRef(gitRef: string): { branch: string; shortSha?: string } {
@@ -76,8 +85,12 @@ export function runGit(
   gitDir: string,
   args: string[],
 ): Promise<{ stdout: string; stderr: string }> {
+  return runGitGlobal(['-C', gitDir, ...args])
+}
+
+export function runGitGlobal(args: string[]): Promise<{ stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn('git', ['-C', gitDir, ...args], {
+    const child = spawn('git', args, {
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     let stdout = ''
@@ -113,11 +126,17 @@ export async function materializeSkill(
   slug: string,
   gitRef: string,
   localRoot = localSkillsDir(),
+  options?: MaterializeOptions,
 ): Promise<string> {
-  const gitDir = sourceGitDir()
+  const gitDir = options?.gitDir
+  if (!gitDir) {
+    throw new Error('materializeSkill requires gitDir (resolve via RuntimeContext).')
+  }
+  const skillsPrefix = options?.skillsPrefix ?? 'skills'
   await verifyGitRef(gitDir, gitRef)
   const { branch } = parseGitRef(gitRef)
-  const archivePath = skillRepoPath(slug)
+  const archivePath = `${skillsPrefix}/${slug}`
+  const stripComponents = archivePath.split('/').length
   const dest = path.join(localRoot, slug)
 
   await fs.rm(dest, { recursive: true, force: true })
@@ -127,7 +146,7 @@ export async function materializeSkill(
     const gitProc = spawn('git', ['-C', gitDir, 'archive', '--format=tar', branch, '--', archivePath], {
       stdio: ['ignore', 'pipe', 'pipe'],
     })
-    const tarProc = spawn('tar', ['-x', '-C', dest, '--strip-components=2'], {
+    const tarProc = spawn('tar', ['-x', '-C', dest, `--strip-components=${stripComponents}`], {
       stdio: ['pipe', 'inherit', 'pipe'],
     })
     gitProc.stdout.pipe(tarProc.stdin)
@@ -170,8 +189,9 @@ export async function commitsOnSkillBranch(
   slug: string,
   branch: string,
   baseBranch: string,
+  skillsPrefix = 'skills',
 ): Promise<string[]> {
-  const repoPath = skillRepoPath(slug)
+  const repoPath = `${skillsPrefix}/${slug}`
   const { stdout } = await runGit(gitDir, [
     'log',
     `${baseBranch}..${branch}`,
@@ -185,8 +205,12 @@ export async function commitsOnSkillBranch(
     .filter(Boolean)
 }
 
-export async function workingTreeDirtyForSkill(gitDir: string, slug: string): Promise<boolean> {
-  const repoPath = skillRepoPath(slug)
+export async function workingTreeDirtyForSkill(
+  gitDir: string,
+  slug: string,
+  skillsPrefix = 'skills',
+): Promise<boolean> {
+  const repoPath = `${skillsPrefix}/${slug}`
   const { stdout } = await runGit(gitDir, ['status', '--porcelain', '--', repoPath])
   return stdout.trim().length > 0
 }
@@ -202,6 +226,8 @@ export async function assertProposePreconditionsWithLog(
   baseBranch: string,
   log: (msg: string) => void,
   localRoot = localSkillsDir(),
+  gitDir?: string,
+  skillsPrefix = 'skills',
 ): Promise<void> {
   const localSkillPath = path.join(localRoot, slug)
   try {
@@ -211,31 +237,32 @@ export async function assertProposePreconditionsWithLog(
       `Note: no local folder ${localSkillPath} (use the same --dir as download/sync if you materialize skills locally).`,
     )
   }
-  const manifest = await readManifest(localRoot)
+  const manifest = await readManifest(localRoot, gitDir ?? '')
   if (!manifest.skills[slug]) {
     log(`Note: ${slug} is not listed in ${manifestPath(localRoot)}.`)
   }
 
-  const gitDir = sourceGitDir()
+  if (!gitDir) {
+    throw new Error('assertProposePreconditionsWithLog requires gitDir from RuntimeContext.')
+  }
+  const repoPath = `${skillsPrefix}/${slug}`
   if (!(await branchExists(gitDir, branch))) {
     throw new Error(
-      `Branch "${branch}" does not exist in ZOO_SKILLS_GIT_DIR. Create it, commit under ${skillRepoPath(slug)}/, then propose.`,
+      `Branch "${branch}" does not exist in skills Git repo. Create it, commit under ${repoPath}/, then propose.`,
     )
   }
-  if (await workingTreeDirtyForSkill(gitDir, slug)) {
-    throw new Error(
-      `Uncommitted changes under ${skillRepoPath(slug)}/ in ${gitDir}. Commit before propose.`,
-    )
+  if (await workingTreeDirtyForSkill(gitDir, slug, skillsPrefix)) {
+    throw new Error(`Uncommitted changes under ${repoPath}/ in ${gitDir}. Commit before propose.`)
   }
-  const commits = await commitsOnSkillBranch(gitDir, slug, branch, baseBranch)
+  const commits = await commitsOnSkillBranch(gitDir, slug, branch, baseBranch, skillsPrefix)
   if (commits.length === 0) {
     throw new Error(
-      `No commits on ${branch} under ${skillRepoPath(slug)}/ since ${baseBranch}. Nothing to propose.`,
+      `No commits on ${branch} under ${repoPath}/ since ${baseBranch}. Nothing to propose.`,
     )
   }
   const head = await runGit(gitDir, ['rev-parse', '--short', branch])
   log(
-    `Verified ${commits.length} commit(s) under ${skillRepoPath(slug)}/ on ${branch} (head ${head.stdout.trim()}).`,
+    `Verified ${commits.length} commit(s) under ${repoPath}/ on ${branch} (head ${head.stdout.trim()}).`,
   )
   const cur = await currentBranch(gitDir)
   if (cur !== branch) {
