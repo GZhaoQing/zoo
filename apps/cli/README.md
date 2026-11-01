@@ -18,7 +18,7 @@ The npm **`bin`** field registers the executable name **`zoo`** → `dist/index.
 |----------|---------|---------|
 | `ZOO_API_URL` | `http://localhost:43124/api` | Service base URL |
 | `ZOO_SKILLS_GIT_DIR` | — | **Required** for `skills download`, `sync`, and `pr propose` — same skills Git repo as the service |
-| `ZOO_SKILLS_LOCAL_DIR` | `./skills` (cwd-relative) | Workspace where downloaded skill trees are extracted |
+| `ZOO_SKILLS_LOCAL_DIR` | `./skills` (cwd-relative) | Default download workspace; also used by `sync` and manifest paths when `--dir` is omitted on download |
 | `ZOO_SKILLS_PREFIX` | `skills` | Path prefix inside the Git repo (must match service) |
 
 ## Commands
@@ -29,6 +29,8 @@ export ZOO_API_URL=http://localhost:43124/api
 
 pnpm zoo ping
 pnpm zoo skills download --all
+pnpm zoo skills download --all --dir ./my-agent/.agents/skills
+pnpm zoo skills download --name entry-skill --dir .agents/skills
 pnpm zoo sync
 pnpm zoo sync --name entry-skill
 

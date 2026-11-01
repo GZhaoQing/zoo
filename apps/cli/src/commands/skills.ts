@@ -2,7 +2,7 @@ import type { DownloadSkillsResponse, ListSkillsResponse } from '@zoo-v5/contrac
 import { defineCommand } from 'citty'
 import consola from 'consola'
 import { apiFetch } from '../client.js'
-import { localSkillsDir } from '../config.js'
+import { resolveSkillsWorkspaceDir } from '../config.js'
 import {
   materializeSkill,
   readManifest,
@@ -25,6 +25,11 @@ export const skillsDownloadCommand = defineCommand({
       type: 'string',
       description: 'Download a single skill by slug or display name.',
     },
+    dir: {
+      type: 'string',
+      description:
+        'Destination directory for skill folders (relative or absolute). Default: ZOO_SKILLS_LOCAL_DIR or ./skills.',
+    },
   },
   run: async ({ args }) => {
     if (!args.all && !args.name) {
@@ -45,7 +50,7 @@ export const skillsDownloadCommand = defineCommand({
         return
       }
 
-      const localRoot = localSkillsDir()
+      const localRoot = resolveSkillsWorkspaceDir(args.dir)
       consola.info(`Materializing into ${localRoot} (ZOO_SKILLS_GIT_DIR archive)...`)
 
       for (const slug of data.downloaded) {

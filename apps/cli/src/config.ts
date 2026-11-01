@@ -11,6 +11,14 @@ export function localSkillsDir(cwd = process.cwd()): string {
   return path.resolve(cwd, raw)
 }
 
+/** Resolve download/sync workspace; CLI --dir overrides env/default for this run. */
+export function resolveSkillsWorkspaceDir(override?: string, cwd = process.cwd()): string {
+  if (override?.trim()) {
+    return path.resolve(cwd, override.trim())
+  }
+  return localSkillsDir(cwd)
+}
+
 /** Source Git repository (must match service ZOO_SKILLS_GIT_DIR for consistent refs). */
 export function sourceGitDir(): string {
   const raw = process.env.ZOO_SKILLS_GIT_DIR?.trim()
