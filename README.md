@@ -123,7 +123,17 @@ pnpm zoo sync
 pnpm zoo pr propose --skill entry-skill --branch tune/my-edit --title "My change"
 ```
 
-See [`apps/cli/README.md`](apps/cli/README.md).
+### CLI runtime modes
+
+The **`zoo`** command surface is unchanged; set **`ZOO_MODE`** (or `.zoo/config.json`) to pick the backend:
+
+| Mode | When |
+|------|------|
+| **`cs`** (default) | FastAPI service running + `ZOO_SKILLS_GIT_DIR` for materialization |
+| **`local`** | No service — CLI uses the skills Git repo directly |
+| **`hosted`** | Remote skills repo URL (`ZOO_HOSTED_REMOTE_URL`) — clone/fetch + push on propose |
+
+Details, config schema, and examples: [`apps/cli/README.md`](apps/cli/README.md). Tests: **`pnpm test`**.
 
 ### Build
 
