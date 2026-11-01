@@ -2,7 +2,8 @@ import type { ProposeSubmissionResponse } from '@zoo-v5/contracts'
 import { defineCommand } from 'citty'
 import consola from 'consola'
 import { apiFetch } from '../client.js'
-import { skillRepoPath } from '../config.js'
+import { resolveSkillsWorkspaceDir, skillRepoPath } from '../config.js'
+import { skillsWorkspaceDirArg } from '../lib/cli-args.js'
 import { assertProposePreconditionsWithLog } from '../lib/workspace.js'
 
 export const prProposeCommand = defineCommand({
@@ -32,17 +33,21 @@ export const prProposeCommand = defineCommand({
       description: 'Target base branch (default: main).',
       default: 'main',
     },
+    dir: skillsWorkspaceDirArg,
   },
   run: async ({ args }) => {
     try {
+      const localRoot = resolveSkillsWorkspaceDir(args.dir)
       consola.info(
         `Prep: edit ${skillRepoPath(args.skill)}/ in ZOO_SKILLS_GIT_DIR, commit on branch "${args.branch}", then propose.`,
       )
+      consola.info(`Local skills workspace: ${localRoot}`)
       await assertProposePreconditionsWithLog(
         args.skill,
         args.branch,
         args.base,
         (msg) => consola.info(msg),
+        localRoot,
       )
 
       const data = await apiFetch<ProposeSubmissionResponse>('/submissions/propose', {

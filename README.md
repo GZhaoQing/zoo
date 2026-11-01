@@ -97,8 +97,11 @@ pnpm dev
 pnpm zoo ping
 pnpm zoo skills download --all
 pnpm zoo skills download --name entry-skill
+pnpm zoo skills download --all --dir ./my-agent/.agents/skills
 pnpm zoo sync
+pnpm zoo sync --dir .agents/skills
 pnpm zoo pr propose --skill entry-skill --branch tune/welcome --title "Refine copy"
+pnpm zoo pr propose --skill entry-skill --branch tune/welcome --title "Refine copy" --dir .agents/skills
 ```
 
 After `pnpm build`, you can also run **`pnpm exec zoo --help`** (uses the `zoo` bin from `@zoo-v5/cli`).
@@ -110,7 +113,7 @@ Override API base: `ZOO_API_URL=http://localhost:43124/api`
 | Variable | Purpose |
 |----------|---------|
 | `ZOO_SKILLS_GIT_DIR` | Same skills repo as the service — used to `git archive` materialized copies |
-| `ZOO_SKILLS_LOCAL_DIR` | Where skills land (default `./skills`) |
+| `ZOO_SKILLS_LOCAL_DIR` | Where skills land (default `./skills`); overridden per command with `--dir` |
 
 ```bash
 export ZOO_SKILLS_GIT_DIR=/path/to/zoo-skills-sample

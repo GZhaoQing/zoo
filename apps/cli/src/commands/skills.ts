@@ -1,13 +1,12 @@
-import type { DownloadSkillsResponse, ListSkillsResponse } from '@zoo-v5/contracts'
+import type { DownloadSkillsResponse } from '@zoo-v5/contracts'
 import { defineCommand } from 'citty'
 import consola from 'consola'
 import { apiFetch } from '../client.js'
 import { resolveSkillsWorkspaceDir } from '../config.js'
+import { skillsWorkspaceDirArg } from '../lib/cli-args.js'
 import {
   materializeSkill,
-  readManifest,
   updateManifestFromDownload,
-  writeManifest,
 } from '../lib/workspace.js'
 
 export const skillsDownloadCommand = defineCommand({
@@ -25,11 +24,7 @@ export const skillsDownloadCommand = defineCommand({
       type: 'string',
       description: 'Download a single skill by slug or display name.',
     },
-    dir: {
-      type: 'string',
-      description:
-        'Destination directory for skill folders (relative or absolute). Default: ZOO_SKILLS_LOCAL_DIR or ./skills.',
-    },
+    dir: skillsWorkspaceDirArg,
   },
   run: async ({ args }) => {
     if (!args.all && !args.name) {

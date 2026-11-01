@@ -201,7 +201,21 @@ export async function assertProposePreconditionsWithLog(
   branch: string,
   baseBranch: string,
   log: (msg: string) => void,
+  localRoot = localSkillsDir(),
 ): Promise<void> {
+  const localSkillPath = path.join(localRoot, slug)
+  try {
+    await fs.access(localSkillPath)
+  } catch {
+    log(
+      `Note: no local folder ${localSkillPath} (use the same --dir as download/sync if you materialize skills locally).`,
+    )
+  }
+  const manifest = await readManifest(localRoot)
+  if (!manifest.skills[slug]) {
+    log(`Note: ${slug} is not listed in ${manifestPath(localRoot)}.`)
+  }
+
   const gitDir = sourceGitDir()
   if (!(await branchExists(gitDir, branch))) {
     throw new Error(

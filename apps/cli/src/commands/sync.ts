@@ -2,7 +2,8 @@ import type { ListSkillsResponse, SyncSkillsResponse } from '@zoo-v5/contracts'
 import { defineCommand } from 'citty'
 import consola from 'consola'
 import { apiFetch } from '../client.js'
-import { localSkillsDir, sourceGitDir } from '../config.js'
+import { resolveSkillsWorkspaceDir, sourceGitDir } from '../config.js'
+import { skillsWorkspaceDirArg } from '../lib/cli-args.js'
 import { materializeSkill, readManifest, writeManifest } from '../lib/workspace.js'
 
 export const syncCommand = defineCommand({
@@ -16,6 +17,7 @@ export const syncCommand = defineCommand({
       type: 'string',
       description: 'Sync only one skill slug (optional).',
     },
+    dir: skillsWorkspaceDirArg,
   },
   run: async ({ args }) => {
     try {
@@ -31,7 +33,8 @@ export const syncCommand = defineCommand({
       }
 
       const catalog = await apiFetch<ListSkillsResponse>('/skills')
-      const localRoot = localSkillsDir()
+      const localRoot = resolveSkillsWorkspaceDir(args.dir)
+      consola.info(`Syncing local workspace ${localRoot}...`)
       const manifest = await readManifest(localRoot)
       manifest.sourceGitDir = sourceGitDir()
       const now = new Date().toISOString()
