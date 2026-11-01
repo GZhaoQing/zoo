@@ -2,14 +2,18 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createSkillsBackend } from './backend/resolve.js'
+import { createSkillsBackend } from '../../src/backend/resolve.js'
 import {
   parseZooMode,
   requireSkillsGitDir,
   resolveRuntimeContext,
-} from './config/runtime-config.js'
-import { applyDownloadToWorkspace } from './lib/workspace-ops.js'
-import { createTempDir, initBareRemote, initSampleSkillsRepo } from './test/helpers.js'
+} from '../../src/config/runtime-config.js'
+import { applyDownloadToWorkspace } from '../../src/lib/workspace-ops.js'
+import {
+  createTempDir,
+  initBareRemote,
+  initSampleSkillsRepo,
+} from '../helpers/git-fixtures.js'
 
 const envSnapshot = { ...process.env }
 
@@ -159,6 +163,6 @@ describe('hosted backend', () => {
 })
 
 async function runGitInRepo(repo: string, args: string[]): Promise<void> {
-  const { runGitGlobal } = await import('./lib/workspace.js')
+  const { runGitGlobal } = await import('../../src/lib/workspace.js')
   await runGitGlobal(['-C', repo, ...args])
 }

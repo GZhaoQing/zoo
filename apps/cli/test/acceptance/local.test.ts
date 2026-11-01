@@ -2,13 +2,13 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { isolatedAcceptanceEnv, runZoo } from '../test/cli-runner.js'
+import { isolatedAcceptanceEnv, runZoo } from '../helpers/cli-runner.js'
 import {
   addTuneBranch,
   createTempDir,
   initSampleSkillsRepo,
   writeZooConfig,
-} from '../test/helpers.js'
+} from '../helpers/git-fixtures.js'
 
 const envSnapshot = { ...process.env }
 

@@ -9,6 +9,7 @@
     "dev:service": "pnpm --filter @zoo-v5/service dev",
     "build": "pnpm -r build",
     "test": "pnpm --filter @zoo-v5/cli test",
+    "test:acceptance": "pnpm --filter @zoo-v5/cli test:acceptance",
     "zoo": "pnpm --filter @zoo-v5/cli start"
   },
   "devDependencies": {

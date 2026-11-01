@@ -133,7 +133,7 @@ The **`zoo`** command surface is unchanged; set **`ZOO_MODE`** (or `.zoo/config.
 | **`local`** | No service — CLI uses the skills Git repo directly |
 | **`hosted`** | Remote skills repo URL (`ZOO_HOSTED_REMOTE_URL`) — clone/fetch + push on propose |
 
-Details, config schema, and examples: [`apps/cli/README.md`](apps/cli/README.md). Tests: **`pnpm test`**.
+Details, config schema, examples, and **acceptance tests**: [`apps/cli/README.md`](apps/cli/README.md). Run **`pnpm test`** (unit + cs/local acceptance).
 
 ### Build
 

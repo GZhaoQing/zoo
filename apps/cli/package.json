@@ -11,8 +11,8 @@
     "start": "tsx src/index.ts",
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "test:unit": "vitest run 'src/**/*.test.ts'",
-    "test:acceptance": "vitest run 'src/**/*.acceptance.test.ts'",
+    "test:unit": "vitest run test/unit",
+    "test:acceptance": "vitest run test/acceptance",
     "test:watch": "vitest"
   },
   "dependencies": {

@@ -3,8 +3,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const testDir = path.dirname(fileURLToPath(import.meta.url))
-export const cliPackageRoot = path.resolve(testDir, '../..')
+const helpersDir = path.dirname(fileURLToPath(import.meta.url))
+export const cliPackageRoot = path.resolve(helpersDir, '../..')
 const workspaceRoot = path.resolve(cliPackageRoot, '../..')
 
 function resolveTsxCli(): string[] {

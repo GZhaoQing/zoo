@@ -9,6 +9,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src/**/*.ts"],
-  "exclude": ["src/**/*.test.ts", "src/**/*.acceptance.test.ts", "src/test/**"]
+  "include": ["src/**/*.ts"]
 }

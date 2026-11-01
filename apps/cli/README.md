@@ -121,10 +121,24 @@ Runtime config is resolved once via `resolveRuntimeContext()` / `resolveBackend(
 From monorepo root:
 
 ```bash
-pnpm test
+pnpm test                              # unit + acceptance
+pnpm --filter @zoo-v5/cli test         # same
+pnpm --filter @zoo-v5/cli test:unit    # src/**/*.test.ts only (backends, config, hosted unit)
+pnpm --filter @zoo-v5/cli test:acceptance   # black-box CLI (cs + local)
 ```
 
-Covers config precedence, **local** download/sync/propose, **cs** ping (mocked fetch), and **hosted** download against a local bare remote (no live GitHub).
+**Prerequisites for acceptance (cs):** Python 3.11+ with the service package installed (`cd apps/service && python3 -m pip install -e .`). If uvicorn/`zoo_service` is missing, cs acceptance tests are skipped automatically; local acceptance still runs.
+
+### What is covered
+
+| Layer | File(s) | Scope |
+|-------|---------|--------|
+| **Unit** | `test/unit/runtime-modes.test.ts` | Config precedence, local/hosted **backend** adapters (in-process), cs HTTP client (mocked `fetch`) |
+| **Acceptance (local)** | `test/acceptance/local.test.ts` | Spawns real `tsx` → `src/index.ts`: `ping`, `skills download` (--all / --name, `--dir`), `sync` (all / named), `pr propose`, `.zoo/config.json`, `--mode` override, missing `ZOO_SKILLS_GIT_DIR` |
+| **Acceptance (cs)** | `test/acceptance/cs.test.ts` | Same command surface against a **live FastAPI** process on a random port + temp skills Git repo; misconfigured API URL / missing git dir |
+| **Shared helpers** | `test/helpers/` | `cli-runner.ts` (black-box `runZoo`), `git-fixtures.ts`, `service-fixture.ts` |
+
+**Deferred:** hosted-mode **acceptance** (GitHub/GitLab remote) — unit coverage for hosted clone remains in `test/unit/runtime-modes.test.ts` only until a fixture remote is available.
 
 ### Limitations
 

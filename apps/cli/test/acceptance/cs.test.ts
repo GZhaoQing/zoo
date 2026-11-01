@@ -2,14 +2,14 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
-import { isolatedAcceptanceEnv, runZoo } from '../test/cli-runner.js'
+import { isolatedAcceptanceEnv, runZoo } from '../helpers/cli-runner.js'
 import {
   addTuneBranch,
   createTempDir,
   initSampleSkillsRepo,
   writeZooConfig,
-} from '../test/helpers.js'
-import { isServiceStackAvailable, startTestService, type TestServiceHandle } from '../test/service-fixture.js'
+} from '../helpers/git-fixtures.js'
+import { isServiceStackAvailable, startTestService, type TestServiceHandle } from '../helpers/service-fixture.js'
 
 const envSnapshot = { ...process.env }
 const serviceAvailable = await isServiceStackAvailable()

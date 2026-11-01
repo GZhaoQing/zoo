@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 
-import { runGitGlobal } from '../lib/workspace.js'
+import { runGitGlobal } from '../../src/lib/workspace.js'
 
 export async function createTempDir(prefix: string): Promise<string> {
   return fs.mkdtemp(path.join(os.tmpdir(), prefix))
