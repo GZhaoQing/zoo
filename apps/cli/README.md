@@ -2,6 +2,8 @@
 
 User-facing command: **`zoo`** (citty CLI for the zoo-v5 skill library).
 
+**Agent entry skill:** load **`zoo-cli`** from your skills library so autonomous runs follow zoo workflows (modes, `--dir`, download/sync/propose). Canonical source: [`skills/zoo-cli/SKILL.md`](../../skills/zoo-cli/SKILL.md) in this monorepo; install in a consumer project with `zoo skills download --name zoo-cli --dir .agents/skills` (adjust `--dir` to your layout).
+
 Commands are the same in every **runtime mode**; only the backend changes (HTTP service, local Git, or hosted remote Git).
 
 ## How to run

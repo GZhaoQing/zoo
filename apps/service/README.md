@@ -22,6 +22,8 @@ If `ZOO_SKILLS_GIT_DIR` is unset or invalid, `/api/ping` still works; skill and 
       scripts/…
     code-review/
       SKILL.md
+    zoo-cli/
+      SKILL.md              # agent entry: autonomous zoo CLI use
   .zoo/
     submissions.json    # local PR/MR metadata (no GitHub/GitLab required)
 ```

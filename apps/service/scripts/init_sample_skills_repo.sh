@@ -16,6 +16,18 @@ git config user.email "zoo@local.dev"
 git config user.name "zoo-v5"
 
 mkdir -p skills/entry-skill/scripts skills/code-review
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+if [[ -d "$REPO_ROOT/skills/zoo-cli" ]]; then
+  cp -a "$REPO_ROOT/skills/zoo-cli" skills/
+else
+  mkdir -p skills/zoo-cli
+  cat > skills/zoo-cli/SKILL.md <<'EOF'
+# Zoo CLI
+
+See zoo-v5 monorepo skills/zoo-cli/SKILL.md for the full agent entry skill.
+EOF
+fi
 cat > skills/entry-skill/SKILL.md <<'EOF'
 # Entry Skill
 
