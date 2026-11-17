@@ -66,7 +66,9 @@ def _default_branch(repo: Repo) -> str:
             return name.removeprefix("refs/heads/")
         return name
     except (TypeError, ValueError):
-        raise GitOperationError("Cannot determine default branch", "GIT_REMOTE_UNAVAILABLE")
+        raise GitOperationError(
+            "Cannot determine default branch", "GIT_REMOTE_UNAVAILABLE"
+        )
 
 
 def resolve_ref(repo: Repo, git_ref: str) -> tuple[str, str]:
@@ -82,7 +84,9 @@ def resolve_ref(repo: Repo, git_ref: str) -> tuple[str, str]:
     try:
         commit = repo.commit(branch_part)
     except BadName as exc:
-        raise GitOperationError(f"Unknown git ref: {git_ref}", "GIT_REMOTE_UNAVAILABLE") from exc
+        raise GitOperationError(
+            f"Unknown git ref: {git_ref}", "GIT_REMOTE_UNAVAILABLE"
+        ) from exc
 
     full_sha = commit.hexsha
     if short_hint and not full_sha.startswith(short_hint):
@@ -91,22 +95,71 @@ def resolve_ref(repo: Repo, git_ref: str) -> tuple[str, str]:
             "INVALID_REQUEST",
         )
 
-    branch_name = branch_part if branch_part in repo.references else _default_branch(repo)
+    branch_name = (
+        branch_part if branch_part in repo.references else _default_branch(repo)
+    )
     canonical = f"{branch_name}@{full_sha[:7]}"
     return full_sha, canonical
 
 
-def skill_root_prefix(slug: str) -> str:
-    return f"{SKILLS_PREFIX}/{slug}"
+def skill_root_prefix(skill_path: str) -> str:
+    return f"{SKILLS_PREFIX}/{skill_path}"
 
 
-def _read_skill_description(repo: Repo, commit_sha: str, slug: str) -> str:
+def _display_name(slug: str) -> str:
+    return slug.replace("-", " ").title()
+
+
+def _first_heading(raw: str, slug: str) -> str:
+    lines = raw.splitlines()
+    index = 0
+    if lines and lines[0].strip() == "---":
+        index = 1
+        while index < len(lines) and lines[index].strip() != "---":
+            index += 1
+        index += 1
+    for line in lines[index:]:
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            heading = stripped.lstrip("#").strip()
+            if heading:
+                return heading
+    return _display_name(slug)
+
+
+def _read_skill_description(
+    repo: Repo, commit_sha: str, skill_path: str, slug: str
+) -> str:
     try:
-        raw = repo.git.show(f"{commit_sha}:{skill_root_prefix(slug)}/SKILL.md")
-        first = raw.splitlines()[0].lstrip("# ").strip() if raw else slug
-        return first or slug
+        raw = repo.git.show(f"{commit_sha}:{skill_root_prefix(skill_path)}/SKILL.md")
     except GitCommandError:
-        return slug.replace("-", " ").title()
+        return _display_name(slug)
+    return _first_heading(raw, slug) if raw else _display_name(slug)
+
+
+def _iter_skill_markdown(tree, prefix: str = "") -> list[str]:
+    found: list[str] = []
+    for entry in tree:
+        rel = f"{prefix}/{entry.name}" if prefix else entry.name
+        if entry.type == "blob" and entry.name == "SKILL.md":
+            found.append(rel)
+        elif entry.type == "tree":
+            found.extend(_iter_skill_markdown(entry, rel))
+    return found
+
+
+def _locate_skill(markdown_rel: str) -> Optional[tuple[str, str, Optional[str]]]:
+    """Return (slug, path, category) for a SKILL.md path relative to the skills prefix."""
+    if not markdown_rel.endswith("/SKILL.md"):
+        return None
+    skill_path = markdown_rel[: -len("/SKILL.md")]
+    if not skill_path or skill_path.endswith("/") or ".." in skill_path.split("/"):
+        return None
+    slug = skill_path.rsplit("/", 1)[-1]
+    if not slug or slug in {".", ".."}:
+        return None
+    category = skill_path[: -(len(slug) + 1)] if "/" in skill_path else None
+    return slug, skill_path, category or None
 
 
 def discover_skills(repo: Repo, ref: Optional[str] = None) -> list[SkillSummary]:
@@ -121,18 +174,28 @@ def discover_skills(repo: Repo, ref: Optional[str] = None) -> list[SkillSummary]
             "GIT_REMOTE_UNAVAILABLE",
         ) from exc
 
+    seen: dict[str, str] = {}
     summaries: list[SkillSummary] = []
-    for entry in skills_tree:
-        if entry.type != "tree":
+    for rel in _iter_skill_markdown(skills_tree):
+        located = _locate_skill(rel)
+        if not located:
             continue
-        slug = entry.name
-        desc = _read_skill_description(repo, full_sha, slug)
+        slug, skill_path, category = located
+        previous = seen.get(slug)
+        if previous:
+            raise GitOperationError(
+                f"Duplicate skill slug {slug!r} at {previous!r} and {skill_path!r}",
+                "INVALID_REQUEST",
+            )
+        seen[slug] = skill_path
         summaries.append(
             SkillSummary(
-                name=slug.replace("-", " ").title(),
+                name=_display_name(slug),
                 slug=slug,
-                description=desc,
+                description=_read_skill_description(repo, full_sha, skill_path, slug),
                 git_ref=f"{branch}@{full_sha[:7]}",
+                path=skill_path,
+                category=category,
             )
         )
     summaries.sort(key=lambda s: s.slug)
@@ -151,9 +214,9 @@ def get_skill(slug: str) -> Optional[SkillSummary]:
     return None
 
 
-def _skill_path_in_repo(slug: str, rel_path: str) -> str:
+def _skill_path_in_repo(skill_path: str, rel_path: str) -> str:
     rel = rel_path.strip("/")
-    root = skill_root_prefix(slug)
+    root = skill_root_prefix(skill_path)
     return f"{root}/{rel}" if rel else root
 
 
@@ -162,16 +225,17 @@ def skill_tree(
 ) -> SkillTreeResponse:
     _ = recursive
     repo = open_repo()
-    if not get_skill(slug):
+    skill = get_skill(slug)
+    if not skill:
         raise LookupError("skill")
     full_sha, _ = resolve_ref(repo, git_ref)
     commit = repo.commit(full_sha)
     norm = path.strip("/")
     try:
         if norm:
-            tree = commit.tree / _skill_path_in_repo(slug, norm)
+            tree = commit.tree / _skill_path_in_repo(skill.path, norm)
         else:
-            tree = commit.tree / skill_root_prefix(slug)
+            tree = commit.tree / skill_root_prefix(skill.path)
     except KeyError as exc:
         raise LookupError("path") from exc
 
@@ -216,10 +280,11 @@ def skill_blob(
     slug: str, git_ref: str, path: str, encoding: str = "utf-8"
 ) -> SkillBlobResponse:
     repo = open_repo()
-    if not get_skill(slug):
+    skill = get_skill(slug)
+    if not skill:
         raise LookupError("skill")
     full_sha, _ = resolve_ref(repo, git_ref)
-    repo_path = _skill_path_in_repo(slug, path)
+    repo_path = _skill_path_in_repo(skill.path, path)
     try:
         blob = repo.commit(full_sha).tree / repo_path
     except KeyError as exc:
@@ -273,17 +338,20 @@ def download_skills(body: DownloadSkillsRequest) -> DownloadSkillsResponse:
         return DownloadSkillsResponse(
             downloaded=[],
             git_refs={},
+            paths={},
             message="Specify all=true or name=<skill>.",
         )
     if not targets:
         return DownloadSkillsResponse(
             downloaded=[],
             git_refs={},
+            paths={},
             message="No matching skills in repository.",
         )
     return DownloadSkillsResponse(
         downloaded=[s.slug for s in targets],
         git_refs={s.slug: s.git_ref for s in targets},
+        paths={s.slug: s.path for s in targets},
         message="Resolved refs from local Git repository; materialize at pinned SHAs on client.",
     )
 

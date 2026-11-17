@@ -30,6 +30,8 @@ class SkillSummary(CamelModel):
     slug: str
     description: str
     git_ref: str = Field(alias="gitRef")
+    path: str
+    category: Optional[str] = None
 
 
 class ListSkillsResponse(CamelModel):
@@ -60,6 +62,7 @@ class DownloadSkillsRequest(CamelModel):
 class DownloadSkillsResponse(CamelModel):
     downloaded: list[str]
     git_refs: dict[str, str] = Field(alias="gitRefs")
+    paths: dict[str, str] = Field(default_factory=dict)
     message: str
 
 

@@ -6,19 +6,35 @@ import type { DownloadSkillsResponse } from '@zoo-v5/contracts'
 
 import { localSkillsDir } from '../config.js'
 
+export interface WorkspaceSkillPin {
+  gitRef: string
+  updatedAt: string
+  /** Path relative to the workspace root. Missing on older manifests; treat as the slug. */
+  path?: string
+  category?: string
+}
+
 export interface WorkspaceManifest {
   version: 1
   sourceGitDir: string
-  skills: Record<
-    string,
-    {
-      gitRef: string
-      updatedAt: string
-    }
-  >
+  skills: Record<string, WorkspaceSkillPin>
 }
 
 const MANIFEST = '.zoo/manifest.json'
+
+export function categoryForSkillPath(slug: string, skillPath: string): string | undefined {
+  const suffix = `/${slug}`
+  if (!skillPath.endsWith(suffix)) return undefined
+  const category = skillPath.slice(0, -suffix.length)
+  if (!category || category.split('/').some((part) => !part || part === '.' || part === '..')) {
+    return undefined
+  }
+  return category
+}
+
+export function recordedSkillPath(slug: string, pin?: WorkspaceSkillPin): string {
+  return pin?.path?.trim() || slug
+}
 
 export function manifestPath(localRoot = localSkillsDir()): string {
   return path.join(localRoot, MANIFEST)
@@ -58,9 +74,12 @@ export async function updateManifestFromDownload(
   const now = new Date().toISOString()
   for (const slug of data.downloaded) {
     const gitRef = data.gitRefs[slug]
-    if (gitRef) {
-      manifest.skills[slug] = { gitRef, updatedAt: now }
-    }
+    if (!gitRef) continue
+    const skillPath = data.paths[slug] ?? slug
+    const category = categoryForSkillPath(slug, skillPath)
+    const pin: WorkspaceSkillPin = { gitRef, updatedAt: now, path: skillPath }
+    if (category) pin.category = category
+    manifest.skills[slug] = pin
   }
   await writeManifest(manifest, localRoot)
 }
@@ -68,6 +87,15 @@ export async function updateManifestFromDownload(
 export interface MaterializeOptions {
   gitDir: string
   skillsPrefix: string
+  /** Path relative to the skills prefix. Defaults to the slug (flat layout). */
+  skillPath?: string
+}
+
+function assertSafeSkillPath(skillPath: string): void {
+  const parts = skillPath.split('/')
+  if (parts.length === 0 || parts.some((part) => !part || part === '.' || part === '..')) {
+    throw new Error(`Invalid skill path "${skillPath}"`)
+  }
 }
 
 export function parseGitRef(gitRef: string): { branch: string; shortSha?: string } {
@@ -133,11 +161,13 @@ export async function materializeSkill(
     throw new Error('materializeSkill requires gitDir (resolve via RuntimeContext).')
   }
   const skillsPrefix = options?.skillsPrefix ?? 'skills'
+  const skillPath = options?.skillPath ?? slug
+  assertSafeSkillPath(skillPath)
   await verifyGitRef(gitDir, gitRef)
   const { branch } = parseGitRef(gitRef)
-  const archivePath = `${skillsPrefix}/${slug}`
-  const stripComponents = archivePath.split('/').length
-  const dest = path.join(localRoot, slug)
+  const archivePath = `${skillsPrefix}/${skillPath}`
+  const stripComponents = archivePath.split('/').filter(Boolean).length
+  const dest = path.join(localRoot, skillPath)
 
   await fs.rm(dest, { recursive: true, force: true })
   await fs.mkdir(dest, { recursive: true })
@@ -183,15 +213,15 @@ export async function branchExists(gitDir: string, branch: string): Promise<bool
   }
 }
 
-/** Commits on branch under skills/<slug> not in baseBranch. */
+/** Commits on branch under skills/<path> not in baseBranch. */
 export async function commitsOnSkillBranch(
   gitDir: string,
-  slug: string,
+  skillPath: string,
   branch: string,
   baseBranch: string,
   skillsPrefix = 'skills',
 ): Promise<string[]> {
-  const repoPath = `${skillsPrefix}/${slug}`
+  const repoPath = `${skillsPrefix}/${skillPath}`
   const { stdout } = await runGit(gitDir, [
     'log',
     `${baseBranch}..${branch}`,
@@ -207,10 +237,10 @@ export async function commitsOnSkillBranch(
 
 export async function workingTreeDirtyForSkill(
   gitDir: string,
-  slug: string,
+  skillPath: string,
   skillsPrefix = 'skills',
 ): Promise<boolean> {
-  const repoPath = `${skillsPrefix}/${slug}`
+  const repoPath = `${skillsPrefix}/${skillPath}`
   const { stdout } = await runGit(gitDir, ['status', '--porcelain', '--', repoPath])
   return stdout.trim().length > 0
 }
@@ -228,8 +258,9 @@ export async function assertProposePreconditionsWithLog(
   localRoot = localSkillsDir(),
   gitDir?: string,
   skillsPrefix = 'skills',
+  skillPath = slug,
 ): Promise<void> {
-  const localSkillPath = path.join(localRoot, slug)
+  const localSkillPath = path.join(localRoot, skillPath)
   try {
     await fs.access(localSkillPath)
   } catch {
@@ -245,16 +276,16 @@ export async function assertProposePreconditionsWithLog(
   if (!gitDir) {
     throw new Error('assertProposePreconditionsWithLog requires gitDir from RuntimeContext.')
   }
-  const repoPath = `${skillsPrefix}/${slug}`
+  const repoPath = `${skillsPrefix}/${skillPath}`
   if (!(await branchExists(gitDir, branch))) {
     throw new Error(
       `Branch "${branch}" does not exist in skills Git repo. Create it, commit under ${repoPath}/, then propose.`,
     )
   }
-  if (await workingTreeDirtyForSkill(gitDir, slug, skillsPrefix)) {
+  if (await workingTreeDirtyForSkill(gitDir, skillPath, skillsPrefix)) {
     throw new Error(`Uncommitted changes under ${repoPath}/ in ${gitDir}. Commit before propose.`)
   }
-  const commits = await commitsOnSkillBranch(gitDir, slug, branch, baseBranch, skillsPrefix)
+  const commits = await commitsOnSkillBranch(gitDir, skillPath, branch, baseBranch, skillsPrefix)
   if (commits.length === 0) {
     throw new Error(
       `No commits on ${branch} under ${repoPath}/ since ${baseBranch}. Nothing to propose.`,

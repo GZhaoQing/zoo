@@ -34,8 +34,7 @@ export const syncCommand = defineCommand({
       const localRoot = resolveLocalSkillsRoot(ctx, args.dir)
       consola.info(`Mode ${backend.mode}: syncing local workspace ${localRoot}...`)
 
-      const gitRefs = Object.fromEntries(catalog.skills.map((s) => [s.slug, s.gitRef]))
-      await applySyncToWorkspace(data.synced, ctx, localRoot, gitRefs, (slug, gitRef, dest) => {
+      await applySyncToWorkspace(data.synced, ctx, localRoot, catalog.skills, (slug, gitRef, dest) => {
         consola.success(`${slug} @ ${gitRef} → ${dest}`)
       })
 

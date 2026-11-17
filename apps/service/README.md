@@ -7,7 +7,7 @@ FastAPI + Pydantic v2 implementation of [`docs/api-contract.md`](../../docs/api-
 | Variable | Required | Description |
 |----------|----------|-------------|
 | **`ZOO_SKILLS_GIT_DIR`** | **Yes** (for skill/Git APIs) | Absolute path to a **local Git repository** (normal working tree or bare). Skill data is read from this repo. |
-| `ZOO_SKILLS_PREFIX` | No (default `skills`) | Top-level directory in the repo containing one folder per skill slug. |
+| `ZOO_SKILLS_PREFIX` | No (default `skills`) | Top-level directory. Every `SKILL.md` under it is a skill; parent folders are categories. |
 | `ZOO_DEFAULT_BRANCH` | No (default `main`) | Fallback branch name when resolving refs. |
 
 If `ZOO_SKILLS_GIT_DIR` is unset or invalid, `/api/ping` still works; skill and submission routes return **`503`** with code **`GIT_REMOTE_UNAVAILABLE`**.
@@ -17,19 +17,27 @@ If `ZOO_SKILLS_GIT_DIR` is unset or invalid, `/api/ping` still works; skill and 
 ```text
 <ZOO_SKILLS_GIT_DIR>/
   skills/
-    entry-skill/
-      SKILL.md          # first # heading used as short description
-      scripts/…
-    code-review/
-      SKILL.md
-    zoo-cli/
-      SKILL.md              # agent entry: autonomous zoo CLI use
+    workflow/
+      entry-skill/
+        SKILL.md            # first # heading used as short description
+        scripts/…
+    review/
+      code-review/
+        SKILL.md
+    tooling/
+      zoo-cli/
+        SKILL.md            # agent entry: autonomous zoo CLI use
+    dave/
+      SKILL.md              # directly under skills/: no category
   .zoo/
-    submissions.json    # local PR/MR metadata (no GitHub/GitLab required)
+    submissions.json        # local PR/MR metadata (no GitHub/GitLab required)
 ```
 
+- Discovery walks `skills/` and treats every directory that contains `SKILL.md` as a skill. The folder name is the slug. Parent directories under `skills/` are the category (`workflow/entry-skill` → category `workflow`). A skill that sits directly under `skills/` has no category.
+- The slug must be unique across the tree. Two `SKILL.md` folders with the same name are an error.
 - **`gitRef`** on each skill: `{branch}@{shortSha}` at default branch `HEAD` (e.g. `main@abc1234`).
-- **tree / blob** paths are **relative to** `skills/<slug>/` (not including the `skills/<slug>` prefix in `path`).
+- **tree / blob** paths are **relative to** the skill directory (`skills/<path>/`), not including that prefix in `path`.
+- **`SkillSummary.path`** is the path under the prefix (`workflow/entry-skill` or `dave`). **`category`** is set only when the skill is nested.
 - **Submissions (local Git semantics):** There is no PR host. `propose` records a branch + head SHA in `.zoo/submissions.json`. **`accept`** runs `git merge` of the proposal branch into `baseBranch`. **`fork`** creates `fork/{submissionId}/{skillSlug}` at the submission head.
 
 ## Sample repository

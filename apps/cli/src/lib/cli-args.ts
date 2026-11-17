@@ -2,7 +2,7 @@
 export const skillsWorkspaceDirArg = {
   type: 'string' as const,
   description:
-    'Local skills workspace directory (relative or absolute). Skill folders live directly under this path; manifest at <dir>/.zoo/manifest.json. Default: ZOO_SKILLS_LOCAL_DIR or ./skills.',
+    'Local skills workspace directory (relative or absolute). Each skill lands at the same relative path as in the Git repo. Manifest at <dir>/.zoo/manifest.json. Default: ZOO_SKILLS_LOCAL_DIR or ./skills.',
 }
 
 /** Shared `--mode` flag (overrides ZOO_MODE and config file for this invocation). */

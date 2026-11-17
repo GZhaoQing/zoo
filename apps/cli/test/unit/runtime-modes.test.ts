@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -12,6 +13,7 @@ import { applyDownloadToWorkspace } from '../../src/lib/workspace-ops.js'
 import {
   createTempDir,
   initBareRemote,
+  initFlatSkillsRepo,
   initSampleSkillsRepo,
 } from '../helpers/git-fixtures.js'
 
@@ -42,7 +44,8 @@ describe('runtime config', () => {
 
   it('requires skills git dir for cs materialization', () => {
     delete process.env.ZOO_SKILLS_GIT_DIR
-    const ctx = resolveRuntimeContext({ mode: 'cs' })
+    process.env.ZOO_CONFIG = path.join(os.tmpdir(), 'zoo-missing-config.json')
+    const ctx = resolveRuntimeContext({ mode: 'cs', cwd: os.tmpdir() })
     expect(() => requireSkillsGitDir(ctx)).toThrow(/ZOO_SKILLS_GIT_DIR/)
   })
 
@@ -71,12 +74,60 @@ describe('local backend', () => {
     const backend = await createSkillsBackend(ctx)
     const data = await backend.downloadSkills({ all: true })
     expect(data.downloaded).toContain('entry-skill')
+    expect(data.paths['entry-skill']).toBe('workflow/entry-skill')
     await applyDownloadToWorkspace(data, ctx, path.join(workspace, 'skills'))
     const skillMd = await fs.readFile(
-      path.join(workspace, 'skills', 'entry-skill', 'SKILL.md'),
+      path.join(workspace, 'skills', 'workflow', 'entry-skill', 'SKILL.md'),
       'utf8',
     )
     expect(skillMd).toContain('Entry Skill')
+    const catalog = await backend.listSkills()
+    expect(catalog.skills.find((s) => s.slug === 'entry-skill')).toMatchObject({
+      category: 'workflow',
+      path: 'workflow/entry-skill',
+    })
+  })
+
+  it('finds a flat skill next to a category folder, including a space in the category', async () => {
+    const repo = await createTempDir('zoo-mixed-repo-')
+    await fs.mkdir(path.join(repo, 'skills', 'dave'), { recursive: true })
+    await fs.writeFile(path.join(repo, 'skills', 'dave', 'SKILL.md'), '# Dave\n')
+    const nested = path.join(repo, 'skills', 'software engineer', 'adr')
+    await fs.mkdir(nested, { recursive: true })
+    await fs.writeFile(path.join(nested, 'SKILL.md'), '# ADR\n')
+    const { runGitGlobal } = await import('../../src/lib/workspace.js')
+    await runGitGlobal(['init', '-b', 'main', repo])
+    await runGitGlobal(['-C', repo, 'add', '.'])
+    await runGitGlobal(['-C', repo, 'commit', '-m', 'mixed layout'])
+    process.env.ZOO_SKILLS_GIT_DIR = repo
+    const ctx = resolveRuntimeContext({ mode: 'local' })
+    const backend = await createSkillsBackend(ctx)
+    const catalog = await backend.listSkills()
+    expect(catalog.skills.find((s) => s.slug === 'dave')).toMatchObject({ path: 'dave' })
+    expect(catalog.skills.find((s) => s.slug === 'dave')?.category).toBeUndefined()
+    expect(catalog.skills.find((s) => s.slug === 'adr')).toMatchObject({
+      category: 'software engineer',
+      path: 'software engineer/adr',
+    })
+  })
+
+  it('flat repo materializes at the slug', async () => {
+    const repo = await createTempDir('zoo-flat-repo-')
+    await initFlatSkillsRepo(repo)
+    const workspace = await createTempDir('zoo-flat-ws-')
+    process.env.ZOO_SKILLS_GIT_DIR = repo
+    const ctx = resolveRuntimeContext({ mode: 'local', cwd: workspace })
+    const backend = await createSkillsBackend(ctx)
+    const data = await backend.downloadSkills({ all: true })
+    expect(data.paths['entry-skill']).toBe('entry-skill')
+    await applyDownloadToWorkspace(data, ctx, path.join(workspace, 'skills'))
+    await expect(
+      fs.access(path.join(workspace, 'skills', 'entry-skill', 'SKILL.md')),
+    ).resolves.toBeUndefined()
+    const catalog = await backend.listSkills()
+    const skill = catalog.skills.find((s) => s.slug === 'entry-skill')
+    expect(skill?.path).toBe('entry-skill')
+    expect(skill?.category).toBeUndefined()
   })
 
   it('sync lists refreshed slugs', async () => {
@@ -95,7 +146,7 @@ describe('local backend', () => {
     const repo = await createTempDir('zoo-prop-repo-')
     await initSampleSkillsRepo(repo)
     await runGitInRepo(repo, ['checkout', '-b', 'tune/entry'])
-    await fs.appendFile(path.join(repo, 'skills', 'entry-skill', 'SKILL.md'), '\nMore copy.\n')
+    await fs.appendFile(path.join(repo, 'skills', 'workflow', 'entry-skill', 'SKILL.md'), '\nMore copy.\n')
     await runGitInRepo(repo, ['add', '.'])
     await runGitInRepo(repo, ['commit', '-m', 'tune copy'])
     process.env.ZOO_SKILLS_GIT_DIR = repo
@@ -155,9 +206,10 @@ describe('hosted backend', () => {
     const backend = await createSkillsBackend(ctx)
     const data = await backend.downloadSkills({ name: 'entry-skill' })
     expect(data.downloaded).toEqual(['entry-skill'])
+    expect(data.paths['entry-skill']).toBe('workflow/entry-skill')
     await applyDownloadToWorkspace(data, ctx, path.join(workspace, 'skills'))
     await expect(
-      fs.access(path.join(workspace, 'skills', 'entry-skill', 'SKILL.md')),
+      fs.access(path.join(workspace, 'skills', 'workflow', 'entry-skill', 'SKILL.md')),
     ).resolves.toBeUndefined()
   })
 })

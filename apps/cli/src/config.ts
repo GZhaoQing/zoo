@@ -34,6 +34,7 @@ export function skillsPrefix(): string {
   return process.env.ZOO_SKILLS_PREFIX ?? 'skills'
 }
 
-export function skillRepoPath(slug: string): string {
-  return `${skillsPrefix()}/${slug}`
+/** `skillPath` is `<slug>` or `<category>/<slug>`, relative to the skills prefix. */
+export function skillRepoPath(skillPath: string): string {
+  return `${skillsPrefix()}/${skillPath}`
 }

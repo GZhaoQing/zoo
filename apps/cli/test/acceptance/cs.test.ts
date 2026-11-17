@@ -62,7 +62,7 @@ describe.skipIf(!serviceAvailable)('acceptance: cs mode (CLI + FastAPI service)'
       env: csEnv(),
     })
     expect(result.code).toBe(0)
-    const skillMd = await fs.readFile(path.join(projectDir, 'dl', 'entry-skill', 'SKILL.md'), 'utf8')
+    const skillMd = await fs.readFile(path.join(projectDir, 'dl', 'workflow', 'entry-skill', 'SKILL.md'), 'utf8')
     expect(skillMd).toContain('Entry Skill')
   })
 
@@ -73,7 +73,7 @@ describe.skipIf(!serviceAvailable)('acceptance: cs mode (CLI + FastAPI service)'
     )
     expect(result.code).toBe(0)
     await expect(
-      fs.access(path.join(projectDir, 'one', 'entry-skill', 'SKILL.md')),
+      fs.access(path.join(projectDir, 'one', 'workflow', 'entry-skill', 'SKILL.md')),
     ).resolves.toBeUndefined()
   })
 
@@ -88,7 +88,7 @@ describe.skipIf(!serviceAvailable)('acceptance: cs mode (CLI + FastAPI service)'
     )
     expect(result.code).toBe(0)
     await expect(
-      fs.access(path.join(projectDir, 'sync-ws', 'entry-skill', 'SKILL.md')),
+      fs.access(path.join(projectDir, 'sync-ws', 'workflow', 'entry-skill', 'SKILL.md')),
     ).resolves.toBeUndefined()
   })
 
@@ -99,7 +99,7 @@ describe.skipIf(!serviceAvailable)('acceptance: cs mode (CLI + FastAPI service)'
     })
     expect(result.code).toBe(0)
     await expect(
-      fs.access(path.join(projectDir, 'sync-all', 'entry-skill', 'SKILL.md')),
+      fs.access(path.join(projectDir, 'sync-all', 'workflow', 'entry-skill', 'SKILL.md')),
     ).resolves.toBeUndefined()
   })
 

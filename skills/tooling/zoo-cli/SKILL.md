@@ -18,7 +18,7 @@ You are working in a **consumer project** that pulls skills from a zoo-v5 librar
 
 - Do **not** raw `git clone` / `curl` the service API for download if **`zoo skills download`** or **`zoo sync`** applies.
 - Do **not** hand-edit **remote** forge state when **`zoo pr propose`** + commits in the **skills Git repo** are the intended flow.
-- Do **not** change **`ZOO_SKILLS_GIT_DIR`** layout (`skills/<slug>/`) when materializing; **`--dir`** only changes the **local workspace copy**, not the upstream repo paths.
+- Do **not** invent a different skills-repo layout when materializing. Zoo finds a skill by walking the skills tree for **`SKILL.md`**. The folder that contains it is the skill; parent folders are its category. **`--dir`** only changes the **local workspace copy**, and it keeps that same relative path.
 - **Hosted** mode: accept **`git push`** + local submission record; do not assume GitHub/GitLab PR API until project docs say it is configured.
 
 ## Mode selection (decision tree)
@@ -64,10 +64,10 @@ Example **`.zoo/config.json`** (adjust paths per machine):
 
 | Location | Purpose |
 |----------|---------|
-| **`--dir` / `ZOO_SKILLS_LOCAL_DIR`** | Agent-facing copies: `<dir>/<slug>/…` and `<dir>/.zoo/manifest.json` |
-| **`ZOO_SKILLS_GIT_DIR`** (cs/local) or hosted cache | Canonical Git tree: `skills/<slug>/…` — **proposals commit here** on a branch |
+| **`--dir` / `ZOO_SKILLS_LOCAL_DIR`** | Agent-facing copies at the same relative path as the Git repo, plus `<dir>/.zoo/manifest.json` |
+| **`ZOO_SKILLS_GIT_DIR`** (cs/local) or hosted cache | Canonical Git tree. A skill is the directory that contains **`SKILL.md`** — **proposals commit here** on a branch |
 
-For **`zoo pr propose`**, commits must exist under **`skills/<slug>/`** on **`branch`** in the **skills Git repo**, not only in the materialized copy under `--dir`.
+For **`zoo pr propose`**, commits must exist under that skill directory (for example **`skills/tooling/zoo-cli/`**) on **`branch`** in the **skills Git repo**, not only in the materialized copy under `--dir`.
 
 ## Command recipes
 
@@ -112,7 +112,7 @@ Sync refreshes pinned refs and re-materializes into **`--dir`**. In **cs** mode 
 ### Propose skill changes
 
 ```bash
-# 1. Edit skills/<slug>/ on a feature branch in ZOO_SKILLS_GIT_DIR (or hosted cache)
+# 1. Edit skills/<category>/<slug>/ on a feature branch in ZOO_SKILLS_GIT_DIR (or hosted cache)
 # 2. git add / git commit
 # 3. Propose (same --dir as download if you use local workspace checks)
 zoo pr propose --skill entry-skill --branch tune/my-edit --title "Short title" --base main
@@ -129,7 +129,7 @@ Shared flags on **`ping`**, **`skills download`**, **`sync`**, **`pr propose`**:
 | `API … ECONNREFUSED` / fetch failed | Service down or wrong **`ZOO_API_URL`** | Start service or switch **`--mode local`** if repo is local |
 | `Hosted mode requires … remoteUrl` | **hosted** without URL | Set **`ZOO_HOSTED_REMOTE_URL`** or `hosted.remoteUrl` in config |
 | Empty download / no matching skills | Wrong slug or empty library | `zoo ping`; in local mode inspect `skills/` in git repo |
-| Propose: no commits under `skills/<slug>/` | Branch has no skill-path commits vs base | Commit under **`skills/<slug>/`** on **`branch`** |
+| Propose: no commits under the skill path | Branch has no skill-path commits vs base | Commit under the directory that contains that skill's **`SKILL.md`** on **`branch`** |
 | Propose: uncommitted changes | Dirty tree in git repo | Commit or stash in **`ZOO_SKILLS_GIT_DIR`** |
 | Materialized files missing | Wrong **`--dir`** | Use same **`--dir`** for download, sync, and propose notes |
 
@@ -158,9 +158,9 @@ zoo skills download --name zoo-cli --dir .agents/skills
 zoo skills download --all --dir .agents/skills
 ```
 
-Then load **`/.agents/skills/zoo-cli/SKILL.md`** (or your chosen **`--dir`**) as the entry skill for zoo CLI operations.
+Then load **`.agents/skills/tooling/zoo-cli/SKILL.md`** (category plus slug under your **`--dir`**) as the entry skill for zoo CLI operations. Cursor finds that `SKILL.md` by walking the skills directory, so the category folder does not hide it.
 
-In the **zoo-v5 monorepo**, the canonical source is **`skills/zoo-cli/SKILL.md`** in the skills Git repository; seed a sample library with:
+In the **zoo-v5 monorepo**, the canonical source is **`skills/tooling/zoo-cli/SKILL.md`**. Seed a sample library with:
 
 ```bash
 bash apps/service/scripts/init_sample_skills_repo.sh /path/to/zoo-skills-sample

@@ -10,7 +10,7 @@ export const prProposeCommand = defineCommand({
   meta: {
     name: 'propose',
     description:
-      'Propose skill changes: branch must exist in the skills Git repo with commits under skills/<slug>/.',
+      'Propose skill changes: branch must exist in the skills Git repo with commits under the directory that contains that skill’s SKILL.md.',
   },
   args: {
     skill: {
@@ -40,7 +40,10 @@ export const prProposeCommand = defineCommand({
       const { ctx, backend } = await resolveBackend({ mode: args.mode })
       requireSkillsGitDir(ctx)
       const localRoot = resolveLocalSkillsRoot(ctx, args.dir)
-      const repoPath = skillRepoPathForPrefix(args.skill, ctx.skillsPrefix)
+      const catalog = await backend.listSkills()
+      const skill = catalog.skills.find((item) => item.slug === args.skill)
+      const skillPath = skill?.path ?? args.skill
+      const repoPath = skillRepoPathForPrefix(skillPath, ctx.skillsPrefix)
       consola.info(
         `Mode ${backend.mode}: edit ${repoPath}/ in ${ctx.skillsGitDir}, commit on branch "${args.branch}", then propose.`,
       )
@@ -53,6 +56,7 @@ export const prProposeCommand = defineCommand({
         localRoot,
         ctx.skillsGitDir,
         ctx.skillsPrefix,
+        skillPath,
       )
 
       const data = await backend.proposeSubmission({

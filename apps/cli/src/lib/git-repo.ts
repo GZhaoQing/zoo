@@ -30,8 +30,12 @@ export function gitRepoFromContext(ctx: RuntimeContext): GitRepoAccess {
   }
 }
 
-function skillRoot(repo: GitRepoAccess, slug: string): string {
-  return `${repo.skillsPrefix}/${slug}`
+function skillRoot(repo: GitRepoAccess, skillPath: string): string {
+  return `${repo.skillsPrefix}/${skillPath}`
+}
+
+function displayName(slug: string): string {
+  return slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
 }
 
 export async function resolveDefaultBranch(repo: GitRepoAccess): Promise<string> {
@@ -64,21 +68,51 @@ export async function resolveGitRef(
   return { fullSha, canonical: `${branchName}@${fullSha.slice(0, 7)}`, branchName }
 }
 
+function firstHeading(raw: string, slug: string): string {
+  const lines = raw.split('\n')
+  let index = 0
+  if (lines[0]?.trim() === '---') {
+    index = 1
+    while (index < lines.length && lines[index]?.trim() !== '---') index += 1
+    index += 1
+  }
+  for (const line of lines.slice(index)) {
+    const stripped = line.trim()
+    if (stripped.startsWith('#')) {
+      const heading = stripped.replace(/^#+\s*/, '').trim()
+      if (heading) return heading
+    }
+  }
+  return displayName(slug)
+}
+
 async function readSkillDescription(
   repo: GitRepoAccess,
   commitSha: string,
+  skillPath: string,
   slug: string,
 ): Promise<string> {
   try {
     const { stdout } = await runGit(repo.gitDir, [
       'show',
-      `${commitSha}:${skillRoot(repo, slug)}/SKILL.md`,
+      `${commitSha}:${skillRoot(repo, skillPath)}/SKILL.md`,
     ])
-    const first = stdout.split('\n')[0]?.replace(/^#\s*/, '').trim()
-    return first || slug.replace(/-/g, ' ')
+    return firstHeading(stdout, slug)
   } catch {
-    return slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+    return displayName(slug)
   }
+}
+
+/** Folder that contains SKILL.md. Category is the parent path under the skills prefix. */
+export function locateSkill(markdownRel: string): { slug: string; path: string; category?: string } | undefined {
+  if (!markdownRel.endsWith('/SKILL.md')) return undefined
+  const skillPath = markdownRel.slice(0, -'/SKILL.md'.length)
+  if (!skillPath || skillPath.split('/').some((part) => !part || part === '.' || part === '..')) {
+    return undefined
+  }
+  const slug = skillPath.slice(skillPath.lastIndexOf('/') + 1)
+  const category = skillPath.includes('/') ? skillPath.slice(0, skillPath.lastIndexOf('/')) : undefined
+  return category ? { slug, path: skillPath, category } : { slug, path: skillPath }
 }
 
 export async function discoverSkills(
@@ -91,30 +125,40 @@ export async function discoverSkills(
   try {
     ;({ stdout } = await runGit(repo.gitDir, [
       'ls-tree',
+      '-r',
+      '-z',
       '--name-only',
       `${fullSha}:${repo.skillsPrefix}`,
     ]))
   } catch {
     throw new Error(`Repository has no '${repo.skillsPrefix}/' tree at ${canonical}`)
   }
-  const slugs = stdout
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean)
-
+  const gitRef = `${branchName}@${fullSha.slice(0, 7)}`
+  const seen = new Map<string, string>()
   const summaries: SkillSummary[] = []
-  for (const slug of slugs) {
-    const desc = await readSkillDescription(repo, fullSha, slug)
+  for (const rel of stdout.split('\0')) {
+    if (!rel) continue
+    const located = locateSkill(rel)
+    if (!located) continue
+    const previous = seen.get(located.slug)
+    if (previous) {
+      throw new Error(
+        `Duplicate skill slug ${JSON.stringify(located.slug)} at ${JSON.stringify(previous)} and ${JSON.stringify(located.path)}`,
+      )
+    }
+    seen.set(located.slug, located.path)
     summaries.push({
-      name: slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
-      slug,
-      description: desc,
-      gitRef: `${branchName}@${fullSha.slice(0, 7)}`,
+      name: displayName(located.slug),
+      slug: located.slug,
+      description: await readSkillDescription(repo, fullSha, located.path, located.slug),
+      gitRef,
+      path: located.path,
+      ...(located.category ? { category: located.category } : {}),
     })
   }
   summaries.sort((a, b) => a.slug.localeCompare(b.slug))
   if (summaries.length === 0) {
-    throw new Error(`Repository has no '${repo.skillsPrefix}/' tree at ${canonical}`)
+    throw new Error(`Repository has no SKILL.md under '${repo.skillsPrefix}/' at ${canonical}`)
   }
   return summaries
 }
@@ -140,14 +184,15 @@ export async function downloadSkillsLocal(
   } else if (body.name) {
     targets = skills.filter((s) => s.slug === body.name || s.name === body.name)
   } else {
-    return { downloaded: [], gitRefs: {}, message: 'Specify all=true or name=<skill>.' }
+    return { downloaded: [], gitRefs: {}, paths: {}, message: 'Specify all=true or name=<skill>.' }
   }
   if (targets.length === 0) {
-    return { downloaded: [], gitRefs: {}, message: 'No matching skills in repository.' }
+    return { downloaded: [], gitRefs: {}, paths: {}, message: 'No matching skills in repository.' }
   }
   return {
     downloaded: targets.map((s) => s.slug),
     gitRefs: Object.fromEntries(targets.map((s) => [s.slug, s.gitRef])),
+    paths: Object.fromEntries(targets.map((s) => [s.slug, s.path])),
     message: 'Resolved refs from Git repository; materialize at pinned SHAs on client.',
   }
 }
@@ -199,21 +244,22 @@ export async function proposeSubmissionLocal(
   if (!(await branchExists(repo.gitDir, body.branch))) {
     throw new Error(`Branch not found in skills Git repo: ${body.branch}`)
   }
-  if (await workingTreeDirtyForSkill(repo.gitDir, body.skillName, repo.skillsPrefix)) {
+  const skillPath = skill.path
+  if (await workingTreeDirtyForSkill(repo.gitDir, skillPath, repo.skillsPrefix)) {
     throw new Error(
-      `Uncommitted changes under ${skillRoot(repo, body.skillName)}/. Commit before propose.`,
+      `Uncommitted changes under ${skillRoot(repo, skillPath)}/. Commit before propose.`,
     )
   }
   const commits = await commitsOnSkillBranch(
     repo.gitDir,
-    body.skillName,
+    skillPath,
     body.branch,
     base,
     repo.skillsPrefix,
   )
   if (commits.length === 0) {
     throw new Error(
-      `No commits on ${body.branch} under ${skillRoot(repo, body.skillName)}/ since ${base}.`,
+      `No commits on ${body.branch} under ${skillRoot(repo, skillPath)}/ since ${base}.`,
     )
   }
   const { stdout } = await runGit(repo.gitDir, ['rev-parse', '--short', body.branch])

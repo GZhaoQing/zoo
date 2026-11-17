@@ -34,7 +34,9 @@
 
 | 术语 | 含义 |
 |------|------|
-| `slug` | Skill 在库内的稳定标识（目录名或 registry 键），如 `entry-skill`。 |
+| `slug` | Skill 在库内的稳定标识，如 `entry-skill`。全局唯一，不包含分类。 |
+| `path` | Skill 目录相对 skills 前缀的路径。嵌套时为上级目录加 slug，例如 `workflow/entry-skill`；直接放在前缀下时为 slug。 |
+| `category` | `path` 去掉最后一段。Skill 直接放在前缀下时不出现。 |
 | `gitRef` | 指向 Skill 内容的 Git 引用，建议格式 `{branch}@{shortSha}` 或 `{tag}`；客户端用于 pin 本地副本。 |
 | `baseBranch` | 提案合并目标，默认 `main`。 |
 | `branch` | 开发者本地修改所在 feature 分支名（须已 push 或 Service 可访问）。 |
@@ -234,7 +236,9 @@ CLI：`ZOO_TOKEN` 或 `login` 后写入本地凭据；Browser：内存 / httpOnl
       "name": "Entry Skill",
       "slug": "entry-skill",
       "description": "Bootstrap agent context when starting a new project.",
-      "gitRef": "main@abc1234"
+      "gitRef": "main@abc1234",
+      "path": "workflow/entry-skill",
+      "category": "workflow"
     }
   ]
 }
@@ -263,7 +267,9 @@ CLI：`ZOO_TOKEN` 或 `login` 后写入本地凭据；Browser：内存 / httpOnl
     "name": "Entry Skill",
     "slug": "entry-skill",
     "description": "...",
-    "gitRef": "main@abc1234"
+    "gitRef": "main@abc1234",
+    "path": "workflow/entry-skill",
+    "category": "workflow"
   }
 }
 ```
@@ -311,6 +317,10 @@ CLI：`ZOO_TOKEN` 或 `login` 后写入本地凭据；Browser：内存 / httpOnl
   "gitRefs": {
     "entry-skill": "main@abc1234",
     "code-review": "main@def5678"
+  },
+  "paths": {
+    "entry-skill": "workflow/entry-skill",
+    "code-review": "review/code-review"
   },
   "message": "Refs resolved; client should checkout at pinned SHAs."
 }
@@ -856,7 +866,7 @@ sequenceDiagram
 8. **分页：** `GET /skills`、`GET /submissions` 是否需要 `cursor` / `limit`？
 9. **Webhook：** merge 完成后是否通知 CLI/Browser（Out of band）还是仅依赖 sync？
 10. **FastAPI 工程布局：** Python 依赖管理（uv/poetry）、与 pnpm monorepo 的编排方式（`pnpm dev:service` 是否改为 `uvicorn` 包装脚本）。
-11. **Skill 仓库布局：** Skill 在 monorepo 的子路径 prefix（如 `skills/{slug}/`）如何映射到 `path`？
+11. **Skill 仓库布局：** 已定。在 skills 前缀下递归查找 `SKILL.md`。含该文件的目录是 skill，目录名是 slug，其上的相对路径是 category。`SkillSummary.path` 是该目录相对前缀的路径。tree/blob 的 `path` 仍相对该 skill 目录。
 12. **`/tree` recursive：** 默认单层 listing vs 递归；大仓库分页 cursor？
 13. **Blob 截断：** 默认 512 KiB 是否合适；截断时是否提供 `GET` 流式下载或 presigned URL？
 14. **Markdown 渲染：** 仅客户端渲染 vs 服务端 `renderedHtml`（XSS  sanitize 责任）？

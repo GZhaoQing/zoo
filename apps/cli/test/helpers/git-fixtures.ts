@@ -8,16 +8,25 @@ export async function createTempDir(prefix: string): Promise<string> {
   return fs.mkdtemp(path.join(os.tmpdir(), prefix))
 }
 
-/** Minimal skills Git repo with one skill slug `entry-skill`. */
+const ENTRY_SKILL_MD = '# Entry Skill\n\nSample skill body.\n'
+
+/** Categorized skills repo: `skills/workflow/entry-skill/SKILL.md`, no index file. */
 export async function initSampleSkillsRepo(repoDir: string): Promise<void> {
-  await fs.mkdir(path.join(repoDir, 'skills', 'entry-skill'), { recursive: true })
-  await fs.writeFile(
-    path.join(repoDir, 'skills', 'entry-skill', 'SKILL.md'),
-    '# Entry Skill\n\nSample skill body.\n',
-  )
+  const skillDir = path.join(repoDir, 'skills', 'workflow', 'entry-skill')
+  await fs.mkdir(skillDir, { recursive: true })
+  await fs.writeFile(path.join(skillDir, 'SKILL.md'), ENTRY_SKILL_MD)
   await runGitGlobal(['init', '-b', 'main', repoDir])
   await runGitGlobal(['-C', repoDir, 'add', '.'])
   await runGitGlobal(['-C', repoDir, 'commit', '-m', 'init sample skill'])
+}
+
+/** Flat skills repo: `skills/entry-skill/SKILL.md`. */
+export async function initFlatSkillsRepo(repoDir: string): Promise<void> {
+  await fs.mkdir(path.join(repoDir, 'skills', 'entry-skill'), { recursive: true })
+  await fs.writeFile(path.join(repoDir, 'skills', 'entry-skill', 'SKILL.md'), ENTRY_SKILL_MD)
+  await runGitGlobal(['init', '-b', 'main', repoDir])
+  await runGitGlobal(['-C', repoDir, 'add', '.'])
+  await runGitGlobal(['-C', repoDir, 'commit', '-m', 'init flat skill'])
 }
 
 export async function initBareRemote(bareDir: string, sourceRepo: string): Promise<void> {
@@ -26,11 +35,11 @@ export async function initBareRemote(bareDir: string, sourceRepo: string): Promi
   await runGitGlobal(['-C', sourceRepo, 'push', '-u', 'origin', 'main'])
 }
 
-/** Feature branch with a commit under skills/entry-skill/ for pr propose flows. */
+/** Feature branch with a commit under skills/workflow/entry-skill/ for pr propose flows. */
 export async function addTuneBranch(repoDir: string, branch = 'tune/entry'): Promise<void> {
   await runGitGlobal(['-C', repoDir, 'checkout', '-b', branch])
   await fs.appendFile(
-    path.join(repoDir, 'skills', 'entry-skill', 'SKILL.md'),
+    path.join(repoDir, 'skills', 'workflow', 'entry-skill', 'SKILL.md'),
     '\nAcceptance tune line.\n',
   )
   await runGitGlobal(['-C', repoDir, 'add', '.'])

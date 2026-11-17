@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PingResponse, SkillSummary } from '@zoo-v5/contracts'
 import { ChevronRight } from '@lucide/vue'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { fetchSkills } from '@/api/skills'
 import { Button } from '@/components/ui/button'
@@ -41,6 +41,22 @@ async function load() {
 }
 
 onMounted(load)
+
+const grouped = computed(() => {
+  const byCategory = new Map<string, SkillSummary[]>()
+  const uncategorized: SkillSummary[] = []
+  for (const skill of skills.value) {
+    if (skill.category) {
+      const list = byCategory.get(skill.category) ?? []
+      list.push(skill)
+      byCategory.set(skill.category, list)
+    } else {
+      uncategorized.push(skill)
+    }
+  }
+  const categories = [...byCategory.entries()].sort(([a], [b]) => a.localeCompare(b))
+  return { categories, uncategorized }
+})
 </script>
 
 <template>
@@ -69,21 +85,44 @@ onMounted(load)
         <Button variant="outline" size="sm" :disabled="loading" @click="load">Refresh</Button>
       </CardHeader>
       <CardContent>
-        <ul v-if="skills.length" class="divide-y divide-border rounded-lg border border-border">
-          <li v-for="skill in skills" :key="skill.slug">
-            <RouterLink
-              :to="{ name: 'skill-browser', params: { slug: skill.slug } }"
-              class="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50"
-            >
-              <div class="min-w-0 flex-1">
-                <p class="font-medium">{{ skill.name }}</p>
-                <p class="truncate text-sm text-muted-foreground">{{ skill.description }}</p>
-                <p class="mt-0.5 font-mono text-xs text-muted-foreground">{{ skill.gitRef }}</p>
-              </div>
-              <ChevronRight class="size-4 shrink-0 text-muted-foreground" />
-            </RouterLink>
-          </li>
-        </ul>
+        <div v-if="skills.length" class="space-y-6">
+          <section v-for="[category, items] in grouped.categories" :key="category" class="space-y-2">
+            <h3 class="text-sm font-medium text-muted-foreground">{{ category }}</h3>
+            <ul class="divide-y divide-border rounded-lg border border-border">
+              <li v-for="skill in items" :key="skill.slug">
+                <RouterLink
+                  :to="{ name: 'skill-browser', params: { slug: skill.slug } }"
+                  class="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50"
+                >
+                  <div class="min-w-0 flex-1">
+                    <p class="font-medium">{{ skill.name }}</p>
+                    <p class="truncate text-sm text-muted-foreground">{{ skill.description }}</p>
+                    <p class="mt-0.5 font-mono text-xs text-muted-foreground">{{ skill.path }} · {{ skill.gitRef }}</p>
+                  </div>
+                  <ChevronRight class="size-4 shrink-0 text-muted-foreground" />
+                </RouterLink>
+              </li>
+            </ul>
+          </section>
+          <ul
+            v-if="grouped.uncategorized.length"
+            class="divide-y divide-border rounded-lg border border-border"
+          >
+            <li v-for="skill in grouped.uncategorized" :key="skill.slug">
+              <RouterLink
+                :to="{ name: 'skill-browser', params: { slug: skill.slug } }"
+                class="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50"
+              >
+                <div class="min-w-0 flex-1">
+                  <p class="font-medium">{{ skill.name }}</p>
+                  <p class="truncate text-sm text-muted-foreground">{{ skill.description }}</p>
+                  <p class="mt-0.5 font-mono text-xs text-muted-foreground">{{ skill.gitRef }}</p>
+                </div>
+                <ChevronRight class="size-4 shrink-0 text-muted-foreground" />
+              </RouterLink>
+            </li>
+          </ul>
+        </div>
         <p v-else-if="!loading" class="text-sm text-muted-foreground">No skills in repository.</p>
       </CardContent>
     </Card>

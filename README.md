@@ -119,7 +119,7 @@ Override API base: `ZOO_API_URL=http://localhost:43124/api`
 export ZOO_SKILLS_GIT_DIR=/path/to/zoo-skills-sample
 pnpm zoo skills download --all
 pnpm zoo sync
-# Edit skills/<slug>/ on a branch inside $ZOO_SKILLS_GIT_DIR, commit, then:
+# Edit the skill directory (the folder that contains SKILL.md) on a branch inside $ZOO_SKILLS_GIT_DIR, commit, then:
 pnpm zoo pr propose --skill entry-skill --branch tune/my-edit --title "My change"
 ```
 
@@ -189,7 +189,7 @@ pnpm zoo ping
 export ZOO_SKILLS_GIT_DIR=/path/to/zoo-skills-sample
 pnpm zoo skills download --all
 pnpm zoo sync
-# 在 $ZOO_SKILLS_GIT_DIR 内分支上修改 skills/<slug>/ 并 commit 后：
+# 在 $ZOO_SKILLS_GIT_DIR 内分支上修改含 SKILL.md 的目录并 commit 后：
 pnpm zoo pr propose --skill entry-skill --branch tune/my-edit --title "优化文案"
 ```
 

@@ -52,7 +52,7 @@ describe('acceptance: local mode (CLI process)', () => {
     })
     expect(result.code).toBe(0)
     const skillMd = await fs.readFile(
-      path.join(projectDir, 'skills-out', 'entry-skill', 'SKILL.md'),
+      path.join(projectDir, 'skills-out', 'workflow', 'entry-skill', 'SKILL.md'),
       'utf8',
     )
     expect(skillMd).toContain('Entry Skill')
@@ -74,7 +74,7 @@ describe('acceptance: local mode (CLI process)', () => {
       { cwd: projectDir, env: localEnv() },
     )
     expect(result.code).toBe(0)
-    await expect(fs.access(path.join(agentsDir, 'entry-skill', 'SKILL.md'))).resolves.toBeUndefined()
+    await expect(fs.access(path.join(agentsDir, 'workflow', 'entry-skill', 'SKILL.md'))).resolves.toBeUndefined()
   })
 
   it('sync refreshes a named skill into --dir workspace', async () => {
@@ -88,7 +88,7 @@ describe('acceptance: local mode (CLI process)', () => {
       { cwd: projectDir, env: localEnv() },
     )
     expect(result.code).toBe(0)
-    await expect(fs.access(path.join(ws, 'entry-skill', 'SKILL.md'))).resolves.toBeUndefined()
+    await expect(fs.access(path.join(ws, 'workflow', 'entry-skill', 'SKILL.md'))).resolves.toBeUndefined()
   })
 
   it('sync all skills without --name', async () => {
@@ -98,7 +98,7 @@ describe('acceptance: local mode (CLI process)', () => {
     })
     expect(result.code).toBe(0)
     await expect(
-      fs.access(path.join(projectDir, 'skills-cache', 'entry-skill', 'SKILL.md')),
+      fs.access(path.join(projectDir, 'skills-cache', 'workflow', 'entry-skill', 'SKILL.md')),
     ).resolves.toBeUndefined()
   })
 

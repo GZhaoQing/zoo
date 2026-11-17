@@ -2,7 +2,7 @@
 
 User-facing command: **`zoo`** (citty CLI for the zoo-v5 skill library).
 
-**Agent entry skill:** load **`zoo-cli`** from your skills library so autonomous runs follow zoo workflows (modes, `--dir`, download/sync/propose). Canonical source: [`skills/zoo-cli/SKILL.md`](../../skills/zoo-cli/SKILL.md) in this monorepo; install in a consumer project with `zoo skills download --name zoo-cli --dir .agents/skills` (adjust `--dir` to your layout).
+**Agent entry skill:** load **`zoo-cli`** from your skills library so autonomous runs follow zoo workflows (modes, `--dir`, download/sync/propose). Canonical source: [`skills/tooling/zoo-cli/SKILL.md`](../../skills/tooling/zoo-cli/SKILL.md) in this monorepo; install in a consumer project with `zoo skills download --name zoo-cli --dir .agents/skills` (it lands at `.agents/skills/tooling/zoo-cli/`).
 
 Commands are the same in every **runtime mode**; only the backend changes (HTTP service, local Git, or hosted remote Git).
 
@@ -53,7 +53,7 @@ Example:
 Shared CLI flags on `ping`, `skills download`, `sync`, and `pr propose`:
 
 - **`--mode`** — override runtime mode for one invocation
-- **`--dir`** — local materialization workspace (skill folders + `.zoo/manifest.json`)
+- **`--dir`** — local materialization workspace (same relative path as the skill in the Git repo, plus `.zoo/manifest.json`)
 
 ## Environment
 
@@ -92,7 +92,7 @@ export ZOO_SKILLS_GIT_DIR=/path/to/zoo-skills-sample
 pnpm zoo ping
 pnpm zoo skills download --all --dir .agents/skills
 pnpm zoo sync --dir .agents/skills
-# Edit skills/<slug>/ on a branch in the Git repo, commit, then:
+# Edit the skill directory (the folder that contains SKILL.md) on a branch in the Git repo, commit, then:
 pnpm zoo pr propose --skill entry-skill --branch tune/my-edit --title "My change"
 ```
 

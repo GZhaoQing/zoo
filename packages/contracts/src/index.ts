@@ -13,6 +13,13 @@ export interface SkillSummary {
   description: string
   /** Current default branch tip or tag the library exposes. */
   gitRef: string
+  /**
+   * Path relative to the skills prefix.
+   * Categorized libraries use `<category>/<slug>`; flat libraries use `<slug>`.
+   */
+  path: string
+  /** Parent directories under the skills prefix. Omitted when the skill sits directly under that prefix. */
+  category?: string
 }
 
 /** Entry-skill flow: bootstrap agent context for a new project. */
@@ -39,6 +46,8 @@ export interface DownloadSkillsRequest {
 export interface DownloadSkillsResponse {
   downloaded: string[]
   gitRefs: Record<string, string>
+  /** Repo-relative skill path (under the skills prefix) for each downloaded slug. */
+  paths: Record<string, string>
   message: string
 }
 
