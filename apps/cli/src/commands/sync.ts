@@ -3,7 +3,7 @@ import consola from 'consola'
 import { requireSkillsGitDir } from '../config/runtime-config.js'
 import { resolveBackend } from '../backend/resolve.js'
 import { backendCliArgs } from '../lib/cli-args.js'
-import { applySyncToWorkspace, resolveLocalSkillsRoot } from '../lib/workspace-ops.js'
+import { SkillsWorkspace } from '../lib/workspace.js'
 
 export const syncCommand = defineCommand({
   meta: {
@@ -31,10 +31,10 @@ export const syncCommand = defineCommand({
       }
 
       const catalog = await backend.listSkills()
-      const localRoot = resolveLocalSkillsRoot(ctx, args.dir)
-      consola.info(`Mode ${backend.mode}: syncing local workspace ${localRoot}...`)
+      const workspace = SkillsWorkspace.open(ctx, args.dir)
+      consola.info(`Mode ${backend.mode}: syncing local workspace ${workspace.localRoot}...`)
 
-      await applySyncToWorkspace(data.synced, ctx, localRoot, catalog.skills, (slug, gitRef, dest) => {
+      await workspace.applySync(data.synced, catalog.skills, (slug, gitRef, dest) => {
         consola.success(`${slug} @ ${gitRef} → ${dest}`)
       })
 

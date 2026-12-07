@@ -14,7 +14,7 @@ import type {
 } from '@zoo-v5/contracts'
 
 import type { RuntimeContext } from '../config/runtime-config.js'
-import { branchExists, commitsOnSkillBranch, runGit, workingTreeDirtyForSkill } from './workspace.js'
+import { runGit, SkillGit } from './workspace.js'
 
 export interface GitRepoAccess {
   gitDir: string
@@ -30,8 +30,12 @@ export function gitRepoFromContext(ctx: RuntimeContext): GitRepoAccess {
   }
 }
 
+function skillGit(repo: GitRepoAccess): SkillGit {
+  return new SkillGit(repo.gitDir, repo.skillsPrefix)
+}
+
 function skillRoot(repo: GitRepoAccess, skillPath: string): string {
-  return `${repo.skillsPrefix}/${skillPath}`
+  return skillGit(repo).repoPath(skillPath)
 }
 
 function displayName(slug: string): string {
@@ -40,7 +44,7 @@ function displayName(slug: string): string {
 
 export async function resolveDefaultBranch(repo: GitRepoAccess): Promise<string> {
   for (const candidate of [repo.defaultBranch, 'main', 'master']) {
-    if (await branchExists(repo.gitDir, candidate)) return candidate
+    if (await skillGit(repo).branchExists(candidate)) return candidate
   }
   const { stdout } = await runGit(repo.gitDir, ['rev-parse', '--abbrev-ref', 'HEAD'])
   return stdout.trim()
@@ -62,7 +66,7 @@ export async function resolveGitRef(
   if (shortHint && !fullSha.startsWith(shortHint)) {
     throw new Error(`gitRef short sha '${shortHint}' does not match resolved commit`)
   }
-  const branchName = (await branchExists(repo.gitDir, branchPart))
+  const branchName = (await skillGit(repo).branchExists(branchPart))
     ? branchPart
     : await resolveDefaultBranch(repo)
   return { fullSha, canonical: `${branchName}@${fullSha.slice(0, 7)}`, branchName }
@@ -202,14 +206,13 @@ export async function syncSkillsLocal(
   body: SyncSkillsRequest,
 ): Promise<SyncSkillsResponse> {
   const branch = await resolveDefaultBranch(repo)
-  const { fullSha } = await resolveGitRef(repo, branch)
   const current = await discoverSkills(repo, branch)
   const synced = body.names?.length
     ? current.filter((s) => body.names!.includes(s.slug)).map((s) => s.slug)
     : current.map((s) => s.slug)
   return {
     synced,
-    message: `Git repo @ ${branch}@${fullSha.slice(0, 7)}; client should reset/check out updated refs.`,
+    message: `Git repo @ ${current[0].gitRef}; client should reset/check out updated refs.`,
   }
 }
 
@@ -241,22 +244,17 @@ export async function proposeSubmissionLocal(
     throw new Error('Skill not found')
   }
   const base = body.baseBranch ?? (await resolveDefaultBranch(repo))
-  if (!(await branchExists(repo.gitDir, body.branch))) {
+  const git = skillGit(repo)
+  if (!(await git.branchExists(body.branch))) {
     throw new Error(`Branch not found in skills Git repo: ${body.branch}`)
   }
   const skillPath = skill.path
-  if (await workingTreeDirtyForSkill(repo.gitDir, skillPath, repo.skillsPrefix)) {
+  if (await git.workingTreeDirty(skillPath)) {
     throw new Error(
-      `Uncommitted changes under ${skillRoot(repo, skillPath)}/. Commit before propose.`,
+      `Uncommitted changes under ${git.repoPath(skillPath)}/. Commit before propose.`,
     )
   }
-  const commits = await commitsOnSkillBranch(
-    repo.gitDir,
-    skillPath,
-    body.branch,
-    base,
-    repo.skillsPrefix,
-  )
+  const commits = await git.commitsOnBranch(skillPath, body.branch, base)
   if (commits.length === 0) {
     throw new Error(
       `No commits on ${body.branch} under ${skillRoot(repo, skillPath)}/ since ${base}.`,

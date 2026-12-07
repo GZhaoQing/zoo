@@ -3,7 +3,7 @@ import consola from 'consola'
 import { requireSkillsGitDir } from '../config/runtime-config.js'
 import { resolveBackend } from '../backend/resolve.js'
 import { backendCliArgs } from '../lib/cli-args.js'
-import { applyDownloadToWorkspace, resolveLocalSkillsRoot } from '../lib/workspace-ops.js'
+import { SkillsWorkspace } from '../lib/workspace.js'
 
 export const skillsDownloadCommand = defineCommand({
   meta: {
@@ -40,10 +40,10 @@ export const skillsDownloadCommand = defineCommand({
         return
       }
 
-      const localRoot = resolveLocalSkillsRoot(ctx, args.dir)
-      consola.info(`Mode ${backend.mode}: materializing into ${localRoot}...`)
+      const workspace = SkillsWorkspace.open(ctx, args.dir)
+      consola.info(`Mode ${backend.mode}: materializing into ${workspace.localRoot}...`)
 
-      await applyDownloadToWorkspace(data, ctx, localRoot, (slug, gitRef, dest) => {
+      await workspace.applyDownload(data, (slug, gitRef, dest) => {
         consola.success(`${slug} @ ${gitRef} → ${dest}`)
       })
 

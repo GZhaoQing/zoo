@@ -3,8 +3,7 @@ import consola from 'consola'
 import { requireSkillsGitDir } from '../config/runtime-config.js'
 import { resolveBackend } from '../backend/resolve.js'
 import { backendCliArgs } from '../lib/cli-args.js'
-import { skillRepoPathForPrefix, resolveLocalSkillsRoot } from '../lib/workspace-ops.js'
-import { assertProposePreconditionsWithLog } from '../lib/workspace.js'
+import { SkillsWorkspace } from '../lib/workspace.js'
 
 export const prProposeCommand = defineCommand({
   meta: {
@@ -39,25 +38,22 @@ export const prProposeCommand = defineCommand({
     try {
       const { ctx, backend } = await resolveBackend({ mode: args.mode })
       requireSkillsGitDir(ctx)
-      const localRoot = resolveLocalSkillsRoot(ctx, args.dir)
+      const workspace = SkillsWorkspace.open(ctx, args.dir)
       const catalog = await backend.listSkills()
       const skill = catalog.skills.find((item) => item.slug === args.skill)
       const skillPath = skill?.path ?? args.skill
-      const repoPath = skillRepoPathForPrefix(skillPath, ctx.skillsPrefix)
+      const repoPath = workspace.repoPath(skillPath)
       consola.info(
         `Mode ${backend.mode}: edit ${repoPath}/ in ${ctx.skillsGitDir}, commit on branch "${args.branch}", then propose.`,
       )
-      consola.info(`Local skills workspace: ${localRoot}`)
-      await assertProposePreconditionsWithLog(
-        args.skill,
-        args.branch,
-        args.base,
-        (msg) => consola.info(msg),
-        localRoot,
-        ctx.skillsGitDir,
-        ctx.skillsPrefix,
+      consola.info(`Local skills workspace: ${workspace.localRoot}`)
+      await workspace.assertPropose({
+        slug: args.skill,
+        branch: args.branch,
+        baseBranch: args.base,
         skillPath,
-      )
+        log: (msg) => consola.info(msg),
+      })
 
       const data = await backend.proposeSubmission({
         skillName: args.skill,

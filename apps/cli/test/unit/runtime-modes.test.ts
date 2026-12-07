@@ -9,7 +9,7 @@ import {
   requireSkillsGitDir,
   resolveRuntimeContext,
 } from '../../src/config/runtime-config.js'
-import { applyDownloadToWorkspace } from '../../src/lib/workspace-ops.js'
+import { SkillsWorkspace } from '../../src/lib/workspace.js'
 import {
   createTempDir,
   initBareRemote,
@@ -75,7 +75,7 @@ describe('local backend', () => {
     const data = await backend.downloadSkills({ all: true })
     expect(data.downloaded).toContain('entry-skill')
     expect(data.paths['entry-skill']).toBe('workflow/entry-skill')
-    await applyDownloadToWorkspace(data, ctx, path.join(workspace, 'skills'))
+    await SkillsWorkspace.open(ctx, path.join(workspace, 'skills')).applyDownload(data)
     const skillMd = await fs.readFile(
       path.join(workspace, 'skills', 'workflow', 'entry-skill', 'SKILL.md'),
       'utf8',
@@ -120,7 +120,7 @@ describe('local backend', () => {
     const backend = await createSkillsBackend(ctx)
     const data = await backend.downloadSkills({ all: true })
     expect(data.paths['entry-skill']).toBe('entry-skill')
-    await applyDownloadToWorkspace(data, ctx, path.join(workspace, 'skills'))
+    await SkillsWorkspace.open(ctx, path.join(workspace, 'skills')).applyDownload(data)
     await expect(
       fs.access(path.join(workspace, 'skills', 'entry-skill', 'SKILL.md')),
     ).resolves.toBeUndefined()
@@ -207,7 +207,7 @@ describe('hosted backend', () => {
     const data = await backend.downloadSkills({ name: 'entry-skill' })
     expect(data.downloaded).toEqual(['entry-skill'])
     expect(data.paths['entry-skill']).toBe('workflow/entry-skill')
-    await applyDownloadToWorkspace(data, ctx, path.join(workspace, 'skills'))
+    await SkillsWorkspace.open(ctx, path.join(workspace, 'skills')).applyDownload(data)
     await expect(
       fs.access(path.join(workspace, 'skills', 'workflow', 'entry-skill', 'SKILL.md')),
     ).resolves.toBeUndefined()
