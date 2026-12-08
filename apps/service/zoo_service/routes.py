@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
-from zoo_service import store
+from zoo_service import git_backend
 from zoo_service.config import GitConfigError, GitOperationError
 from zoo_service.schemas import (
     ApiErrorBody,
@@ -34,7 +35,9 @@ from zoo_service.schemas import (
 router = APIRouter()
 
 DEV_TOKEN = "dev-token"
-DEV_USER = AuthUser(id="u-dev", display_name="Developer", roles=["developer", "maintainer"])
+DEV_USER = AuthUser(
+    id="u-dev", display_name="Developer", roles=["developer", "maintainer"]
+)
 
 
 def error(status: int, message: str, code: str) -> HTTPException:
@@ -64,13 +67,15 @@ def _map_git_errors(exc: Exception) -> HTTPException:
 @router.get("/ping", response_model=PingResponse)
 @router.get("/health", response_model=PingResponse)
 def ping() -> PingResponse:
-    return store.get_ping()
+    return PingResponse(
+        timestamp=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    )
 
 
 @router.get("/skills", response_model=ListSkillsResponse)
 def skills_list() -> ListSkillsResponse:
     try:
-        return ListSkillsResponse(skills=store.list_skills())
+        return ListSkillsResponse(skills=git_backend.list_skills())
     except (GitConfigError, GitOperationError) as exc:
         raise _map_git_errors(exc) from exc
 
@@ -78,7 +83,7 @@ def skills_list() -> ListSkillsResponse:
 @router.get("/skills/{slug}", response_model=GetSkillResponse)
 def skill_get(slug: str) -> GetSkillResponse:
     try:
-        skill = store.get_skill(slug)
+        skill = git_backend.get_skill(slug)
     except (GitConfigError, GitOperationError) as exc:
         raise _map_git_errors(exc) from exc
     if not skill:
@@ -96,7 +101,7 @@ def skill_tree(
     if not git_ref:
         raise error(400, "gitRef is required", "INVALID_REQUEST")
     try:
-        return store.skill_tree(slug, git_ref, path, recursive=recursive)
+        return git_backend.skill_tree(slug, git_ref, path, recursive=recursive)
     except (GitConfigError, GitOperationError, LookupError) as exc:
         raise _map_git_errors(exc) from exc
 
@@ -111,7 +116,7 @@ def skill_blob(
     if not git_ref or not path:
         raise error(400, "gitRef and path are required", "INVALID_REQUEST")
     try:
-        return store.skill_blob(slug, git_ref, path, encoding=encoding)
+        return git_backend.skill_blob(slug, git_ref, path, encoding=encoding)
     except (GitConfigError, GitOperationError, LookupError) as exc:
         raise _map_git_errors(exc) from exc
 
@@ -119,7 +124,7 @@ def skill_blob(
 @router.post("/skills/download", response_model=DownloadSkillsResponse)
 def skills_download(body: DownloadSkillsRequest) -> DownloadSkillsResponse:
     try:
-        return store.download_skills(body)
+        return git_backend.download_skills(body)
     except (GitConfigError, GitOperationError) as exc:
         raise _map_git_errors(exc) from exc
 
@@ -127,7 +132,7 @@ def skills_download(body: DownloadSkillsRequest) -> DownloadSkillsResponse:
 @router.post("/skills/sync", response_model=SyncSkillsResponse)
 def skills_sync(body: SyncSkillsRequest) -> SyncSkillsResponse:
     try:
-        return store.sync_skills(body)
+        return git_backend.sync_skills(body)
     except (GitConfigError, GitOperationError) as exc:
         raise _map_git_errors(exc) from exc
 
@@ -135,7 +140,7 @@ def skills_sync(body: SyncSkillsRequest) -> SyncSkillsResponse:
 @router.post("/projects/context-init", response_model=ProjectContextInitResponse)
 def project_context_init(body: ProjectContextInitRequest) -> ProjectContextInitResponse:
     try:
-        return store.init_project_context(body)
+        return git_backend.init_project_context(body)
     except GitOperationError as exc:
         raise _map_git_errors(exc) from exc
     except GitConfigError as exc:
@@ -145,9 +150,9 @@ def project_context_init(body: ProjectContextInitRequest) -> ProjectContextInitR
 @router.post("/submissions/propose", response_model=ProposeSubmissionResponse)
 def submissions_propose(body: ProposeSubmissionRequest) -> ProposeSubmissionResponse:
     try:
-        if not store.get_skill(body.skill_name):
+        if not git_backend.get_skill(body.skill_name):
             raise error(404, "Skill not found", "SKILL_NOT_FOUND")
-        return store.propose_submission(body)
+        return git_backend.propose_submission(body)
     except GitOperationError as exc:
         raise _map_git_errors(exc) from exc
     except GitConfigError as exc:
@@ -157,14 +162,14 @@ def submissions_propose(body: ProposeSubmissionRequest) -> ProposeSubmissionResp
 @router.get("/submissions", response_model=ListSubmissionsResponse)
 def submissions_list() -> ListSubmissionsResponse:
     try:
-        return ListSubmissionsResponse(submissions=store.list_submissions())
+        return ListSubmissionsResponse(submissions=git_backend.list_submissions())
     except GitConfigError as exc:
         raise _map_git_errors(exc) from exc
 
 
 @router.get("/submissions/{submission_id}", response_model=GetSubmissionResponse)
 def submission_get(submission_id: str) -> GetSubmissionResponse:
-    submission = store.get_submission(submission_id)
+    submission = git_backend.get_submission(submission_id)
     if not submission:
         raise error(404, "Submission not found", "SUBMISSION_NOT_FOUND")
     return GetSubmissionResponse(submission=submission)
@@ -173,7 +178,7 @@ def submission_get(submission_id: str) -> GetSubmissionResponse:
 @router.post("/submissions/{submission_id}/accept", response_model=ReviewActionResponse)
 def submission_accept(submission_id: str) -> ReviewActionResponse:
     try:
-        return store.accept_submission(submission_id)
+        return git_backend.accept_submission(submission_id)
     except KeyError as exc:
         raise error(404, "Submission not found", "SUBMISSION_NOT_FOUND") from exc
     except (GitOperationError, GitConfigError) as exc:
@@ -183,7 +188,7 @@ def submission_accept(submission_id: str) -> ReviewActionResponse:
 @router.post("/submissions/{submission_id}/fork", response_model=ReviewActionResponse)
 def submission_fork(submission_id: str) -> ReviewActionResponse:
     try:
-        return store.fork_submission(submission_id)
+        return git_backend.fork_submission(submission_id)
     except KeyError as exc:
         raise error(404, "Submission not found", "SUBMISSION_NOT_FOUND") from exc
     except (GitOperationError, GitConfigError) as exc:
@@ -203,7 +208,10 @@ def auth_login(body: LoginRequest) -> LoginResponse:
 
 def _user_from_request(request: Request) -> Optional[AuthUser]:
     auth = request.headers.get("authorization", "")
-    if auth.lower().startswith("bearer ") and auth.split(" ", 1)[1].strip() == DEV_TOKEN:
+    if (
+        auth.lower().startswith("bearer ")
+        and auth.split(" ", 1)[1].strip() == DEV_TOKEN
+    ):
         return DEV_USER
     return None
 
