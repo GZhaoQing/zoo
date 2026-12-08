@@ -3,7 +3,7 @@ import type {
   LoginRequest,
   LoginResponse,
   LogoutResponse,
-} from '@zoo-v5/contracts'
+} from '@zoo/contracts'
 import { apiFetch } from './http'
 
 export async function login(body: LoginRequest): Promise<LoginResponse> {

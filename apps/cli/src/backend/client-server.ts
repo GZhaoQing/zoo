@@ -7,7 +7,7 @@ import type {
   ProposeSubmissionResponse,
   SyncSkillsRequest,
   SyncSkillsResponse,
-} from '@zoo-v5/contracts'
+} from '@zoo/contracts'
 
 import type { RuntimeContext } from '../config/runtime-config.js'
 import { createApiFetch } from '../client.js'

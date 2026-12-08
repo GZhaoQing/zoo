@@ -2,7 +2,7 @@
 
 export interface PingResponse {
   ok: true
-  service: 'zoo-v5'
+  service: 'zoo'
   timestamp: string
 }
 

@@ -1,4 +1,4 @@
-# @zoo-v5/web
+# @zoo/web
 
 Vue 3 + Vite + Tailwind v4 + shadcn-vue.
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PingResponse, SkillSummary } from '@zoo-v5/contracts'
+import type { PingResponse, SkillSummary } from '@zoo/contracts'
 import { ChevronRight } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -28,7 +28,7 @@ async function load() {
     ])
 
     if (!pingRes.ok) {
-      throw new Error('Service unreachable — start @zoo-v5/service with ZOO_SKILLS_GIT_DIR.')
+      throw new Error('Service unreachable — start @zoo/service with ZOO_SKILLS_GIT_DIR.')
     }
 
     ping.value = (await pingRes.json()) as PingResponse

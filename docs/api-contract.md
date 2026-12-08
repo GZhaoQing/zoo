@@ -1,10 +1,10 @@
-# zoo-v5 Service HTTP API 契约
+# zoo Service HTTP API 契约
 
 **版本：** 0.2（文档草案）  
 **受众：** Browser（`apps/web`）、CLI（`apps/cli`）共用同一 Service  
 **HTTP 契约：** 本文档定义的 **path、method、JSON 字段与 Git 语义** 为权威；与实现语言无关。  
 **Service 实现目标：** **FastAPI（Python）** + **Pydantic v2** 模型（请求/响应校验、OpenAPI 文档）。  
-**类型来源（客户端）：** 以 [`@zoo-v5/contracts`](../../packages/contracts/src/index.ts)（TypeScript）为准；Service 侧 Pydantic 模型须与 JSON **字段名与形状一致**（camelCase 字段见 §2）。扩展字段在文末「待决问题」标注。  
+**类型来源（客户端）：** 以 [`@zoo/contracts`](../../packages/contracts/src/index.ts)（TypeScript）为准；Service 侧 Pydantic 模型须与 JSON **字段名与形状一致**（camelCase 字段见 §2）。扩展字段在文末「待决问题」标注。  
 **临时实现：** 仓库内 `apps/service` 当前为 **Hono（Node）stub**，仅用于联调 Browser/CLI；**在用户确认本契约后**，将替换为 FastAPI 实现，**不改变** 对外 HTTP JSON。
 
 ---
@@ -18,7 +18,7 @@
 5. [端点详情](#5-端点详情)
 6. [错误模型](#6-错误模型)
 7. [流程时序图](#7-流程时序图)
-8. [与 `@zoo-v5/contracts` / Pydantic 的对照](#8-与-zoo-v5contracts--pydantic-的对照)
+8. [与 `@zoo/contracts` / Pydantic 的对照](#8-与-zoocontracts--pydantic-的对照)
 9. [待决问题](#9-待决问题)
 
 ---
@@ -63,13 +63,13 @@
 | 模型 | **Pydantic `BaseModel`** | 与本文 JSON 一一对应；例：`PingResponse`、`SkillSummary`、`DownloadSkillsRequest` |
 | 文档 | OpenAPI / Swagger | FastAPI 自动生成；应与本文端点表一致，差异视为 bug |
 | Git 集成 | Python Git 库 / 托管 API | 实现细节不在契约内；行为须符合 §1 Git 语义 |
-| 客户端类型 | `@zoo-v5/contracts`（TS） | Browser + CLI 继续引用 TS；**不**要求 CLI/Web 使用 Pydantic |
+| 客户端类型 | `@zoo/contracts`（TS） | Browser + CLI 继续引用 TS；**不**要求 CLI/Web 使用 Pydantic |
 
 **Pydantic 与 TypeScript 同步原则：**
 
-- 同一端点的 request/response **JSON 序列化结果** 与 `@zoo-v5/contracts` 一致（含 optional 字段、枚举字符串如 `status: "open" | "merged" | "forked"`）。
+- 同一端点的 request/response **JSON 序列化结果** 与 `@zoo/contracts` 一致（含 optional 字段、枚举字符串如 `status: "open" | "merged" | "forked"`）。
 - 错误响应统一为 `ApiErrorBody` 形状（见 §6）；FastAPI 可用 `HTTPException(detail=...)` 或自定义 handler 输出 `{ "error", "code" }`。
-- 契约变更流程：先更新 **本文档** → 更新 **`@zoo-v5/contracts`** → 更新 **Pydantic 模型** → 再改 FastAPI 路由；Hono stub 在 FastAPI 落地前可滞后，但不得长期偏离已批准契约。
+- 契约变更流程：先更新 **本文档** → 更新 **`@zoo/contracts`** → 更新 **Pydantic 模型** → 再改 FastAPI 路由；Hono stub 在 FastAPI 落地前可滞后，但不得长期偏离已批准契约。
 
 **迁移说明：** 当前 monorepo 中的 **Hono stub 为临时方案**；契约评审通过后，以 FastAPI Service **替换** `apps/service` 的 Node 实现，端口与 `/api` 前缀保持不变（默认 `43124`），Browser 代理与 CLI `ZOO_API_URL` 无需因框架切换而改 JSON。
 
@@ -85,7 +85,7 @@
 | 成功 HTTP | `200 OK`（创建类操作亦可用 `201`，实现统一即可） |
 | 错误体 | `ApiErrorBody`：`{ "error": string, "code"?: string }` |
 | CORS | Browser 开发期允许；生产由部署策略决定 |
-| JSON 字段命名 | 契约与 `@zoo-v5/contracts` 使用 **camelCase**（如 `gitRef`、`headCommitSha`）；FastAPI/Pydantic 需配置 alias 或 `model_config` 以保持 wire JSON 不变 |
+| JSON 字段命名 | 契约与 `@zoo/contracts` 使用 **camelCase**（如 `gitRef`、`headCommitSha`）；FastAPI/Pydantic 需配置 alias 或 `model_config` 以保持 wire JSON 不变 |
 | OpenAPI | FastAPI 生成的 schema 以本文档 + contracts 为准，不仅以 stub 为准 |
 
 ---
@@ -109,7 +109,7 @@ CLI：`ZOO_TOKEN` 或 `login` 后写入本地凭据；Browser：内存 / httpOnl
 
 ### 3.2 可选登录（Browser / CLI）
 
-**契约类型（待加入 `@zoo-v5/contracts`）：** `LoginRequest`、`LoginResponse`、`AuthMeResponse`、`LogoutResponse`。
+**契约类型（待加入 `@zoo/contracts`）：** `LoginRequest`、`LoginResponse`、`AuthMeResponse`、`LogoutResponse`。
 
 | Method | Path | 说明 | 必填认证 |
 |--------|------|------|----------|
@@ -212,7 +212,7 @@ CLI：`ZOO_TOKEN` 或 `login` 后写入本地凭据；Browser：内存 / httpOnl
 ```json
 {
   "ok": true,
-  "service": "zoo-v5",
+  "service": "zoo",
   "timestamp": "2026-10-31T13:00:00.000Z"
 }
 ```
@@ -820,9 +820,9 @@ sequenceDiagram
 
 ---
 
-## 8. 与 `@zoo-v5/contracts` / Pydantic 的对照
+## 8. 与 `@zoo/contracts` / Pydantic 的对照
 
-**TypeScript（Browser、CLI）：** `@zoo-v5/contracts`  
+**TypeScript（Browser、CLI）：** `@zoo/contracts`  
 **Python（Service 目标）：** 与下表同名的 Pydantic 模型（建议包路径如 `apps/service` 内 `schemas/` 或 `models/`，具体布局待 FastAPI 落地时定）
 
 | contracts / Pydantic 类型 | 文档端点 |
@@ -843,7 +843,7 @@ sequenceDiagram
 | `ProjectContextInitRequest/Response` | `/projects/context-init` |
 | `ApiErrorBody` | 所有 4xx/5xx JSON 错误 |
 
-**建议在 `@zoo-v5/contracts` 与 Pydantic 中同步增加（文档已用）：**
+**建议在 `@zoo/contracts` 与 Pydantic 中同步增加（文档已用）：**
 
 - `GetSubmissionResponse { submission: GitSubmission }`
 - `SyncSkillsResponse.gitRefs?: Record<string, string>`
@@ -874,4 +874,4 @@ sequenceDiagram
 
 ---
 
-*本文档描述 HTTP 契约与 FastAPI 实现目标；**不在契约批准前** 用 FastAPI 替换 Hono stub。批准后：更新 `@zoo-v5/contracts` → Pydantic 模型 → FastAPI 路由；Browser/CLI 仅随 JSON 变更而改。*
+*本文档描述 HTTP 契约与 FastAPI 实现目标；**不在契约批准前** 用 FastAPI 替换 Hono stub。批准后：更新 `@zoo/contracts` → Pydantic 模型 → FastAPI 路由；Browser/CLI 仅随 JSON 变更而改。*

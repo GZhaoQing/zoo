@@ -1,1 +1,1 @@
-"""zoo-v5 FastAPI service."""
+"""zoo FastAPI service."""

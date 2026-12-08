@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { SkillBlobResponse } from '@zoo-v5/contracts'
+import type { SkillBlobResponse } from '@zoo/contracts'
 import { computed, ref, watch } from 'vue'
 import { Loader2 } from '@lucide/vue'
 import { fetchSkillBlob } from '@/api/skills'

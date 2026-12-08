@@ -1,19 +1,19 @@
 {
-  "name": "zoo-v5",
+  "name": "zoo",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "pnpm -r --parallel --filter @zoo-v5/web --filter @zoo-v5/service dev",
-    "dev:web": "pnpm --filter @zoo-v5/web dev",
-    "dev:service": "pnpm --filter @zoo-v5/service dev",
+    "dev": "pnpm -r --parallel --filter @zoo/web --filter @zoo/service dev",
+    "dev:web": "pnpm --filter @zoo/web dev",
+    "dev:service": "pnpm --filter @zoo/service dev",
     "build": "pnpm -r build",
-    "test": "pnpm --filter @zoo-v5/cli test",
-    "test:acceptance": "pnpm --filter @zoo-v5/cli test:acceptance",
-    "zoo": "pnpm --filter @zoo-v5/cli start"
+    "test": "pnpm --filter @zoo/cli test",
+    "test:acceptance": "pnpm --filter @zoo/cli test:acceptance",
+    "zoo": "pnpm --filter @zoo/cli start"
   },
   "devDependencies": {
-    "@zoo-v5/cli": "workspace:*"
+    "@zoo/cli": "workspace:*"
   },
   "packageManager": "pnpm@10.33.4"
 }

@@ -1,11 +1,11 @@
 {
-  "name": "@zoo-v5/service",
+  "name": "@zoo/service",
   "version": "0.0.0",
   "private": true,
   "scripts": {
     "setup": "python3 -m pip install -e .",
     "dev": "python3 -m uvicorn zoo_service.main:app --reload --host 127.0.0.1 --port 43124",
     "start": "python3 -m uvicorn zoo_service.main:app --host 127.0.0.1 --port 43124",
-    "build": "node -e \"console.log('@zoo-v5/service: Python — no TS build')\""
+    "build": "node -e \"console.log('@zoo/service: Python — no TS build')\""
   }
 }

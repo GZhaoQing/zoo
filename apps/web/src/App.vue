@@ -20,7 +20,7 @@ async function onLogout() {
     <header class="border-b border-border">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
         <RouterLink to="/" class="hover:opacity-90">
-          <h1 class="text-xl font-semibold tracking-tight">zoo-v5</h1>
+          <h1 class="text-xl font-semibold tracking-tight">zoo</h1>
           <p class="text-sm text-muted-foreground">Skill library — browse &amp; preview</p>
         </RouterLink>
         <nav class="flex flex-wrap items-center gap-2">

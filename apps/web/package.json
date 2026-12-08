@@ -1,5 +1,5 @@
 {
-  "name": "@zoo-v5/web",
+  "name": "@zoo/web",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -11,7 +11,7 @@
   "dependencies": {
     "@lucide/vue": "^1.66.0",
     "@tailwindcss/vite": "^4.3.3",
-    "@zoo-v5/contracts": "workspace:*",
+    "@zoo/contracts": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.1",
     "dompurify": "^3.4.17",

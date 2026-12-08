@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { GitSubmission } from '@zoo-v5/contracts'
+import type { GitSubmission } from '@zoo/contracts'
 import { Loader2 } from '@lucide/vue'
 import { onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'

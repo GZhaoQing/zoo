@@ -9,7 +9,7 @@ const main = defineCommand({
   meta: {
     name: 'zoo',
     description:
-      'zoo-v5 CLI — skill library (client-server, local Git, or hosted remote).',
+      'zoo CLI — skill library (client-server, local Git, or hosted remote).',
   },
   subCommands: {
     ping: pingCommand,

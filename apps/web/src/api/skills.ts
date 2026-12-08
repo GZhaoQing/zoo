@@ -3,7 +3,7 @@ import type {
   SkillBlobResponse,
   SkillSummary,
   SkillTreeResponse,
-} from '@zoo-v5/contracts'
+} from '@zoo/contracts'
 import { apiFetch } from './http'
 
 export async function fetchSkills(): Promise<SkillSummary[]> {

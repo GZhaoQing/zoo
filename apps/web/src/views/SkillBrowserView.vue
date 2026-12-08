@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { SkillSummary } from '@zoo-v5/contracts'
+import type { SkillSummary } from '@zoo/contracts'
 import { ArrowLeft, Loader2 } from '@lucide/vue'
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'

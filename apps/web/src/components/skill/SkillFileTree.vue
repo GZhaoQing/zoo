@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { SkillTreeEntry } from '@zoo-v5/contracts'
+import type { SkillTreeEntry } from '@zoo/contracts'
 import { Folder, File, ChevronRight, Loader2 } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'

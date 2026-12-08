@@ -3,7 +3,7 @@ import type {
   GitSubmission,
   ListSubmissionsResponse,
   ReviewActionResponse,
-} from '@zoo-v5/contracts'
+} from '@zoo/contracts'
 import { apiFetch } from './http'
 
 export async function fetchSubmissions(): Promise<GitSubmission[]> {

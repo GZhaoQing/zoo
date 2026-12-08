@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from zoo_service.routes import router
 from zoo_service.schemas import ApiErrorBody
 
-app = FastAPI(title="zoo-v5 Service", version="0.2.0")
+app = FastAPI(title="zoo Service", version="0.2.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],

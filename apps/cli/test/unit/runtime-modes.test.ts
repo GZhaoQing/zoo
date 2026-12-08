@@ -169,7 +169,7 @@ describe('client-server backend', () => {
       'fetch',
       vi.fn(async () => ({
         ok: true,
-        json: async () => ({ ok: true, service: 'zoo-v5', timestamp: 't' }),
+        json: async () => ({ ok: true, service: 'zoo', timestamp: 't' }),
       })),
     )
     const ctx = resolveRuntimeContext({ mode: 'cs', cwd: '/tmp' })

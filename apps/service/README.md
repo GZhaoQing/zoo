@@ -1,4 +1,4 @@
-# @zoo-v5/service
+# @zoo/service
 
 FastAPI + Pydantic v2 implementation of [`docs/api-contract.md`](../../docs/api-contract.md).
 

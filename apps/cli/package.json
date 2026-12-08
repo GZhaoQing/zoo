@@ -1,5 +1,5 @@
 {
-  "name": "@zoo-v5/cli",
+  "name": "@zoo/cli",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -16,7 +16,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@zoo-v5/contracts": "workspace:*",
+    "@zoo/contracts": "workspace:*",
     "citty": "^0.1.6",
     "consola": "^3.4.2"
   },

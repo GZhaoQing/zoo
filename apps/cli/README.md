@@ -1,6 +1,6 @@
-# @zoo-v5/cli
+# @zoo/cli
 
-User-facing command: **`zoo`** (citty CLI for the zoo-v5 skill library).
+User-facing command: **`zoo`** (citty CLI for the zoo skill library).
 
 **Agent entry skill:** load **`zoo-cli`** from your skills library so autonomous runs follow zoo workflows (modes, `--dir`, download/sync/propose). Canonical source: [`skills/tooling/zoo-cli/SKILL.md`](../../skills/tooling/zoo-cli/SKILL.md) in this monorepo; install in a consumer project with `zoo skills download --name zoo-cli --dir .agents/skills` (it lands at `.agents/skills/tooling/zoo-cli/`).
 
@@ -13,7 +13,7 @@ Commands are the same in every **runtime mode**; only the backend changes (HTTP 
 | Monorepo root (dev, via tsx) | `pnpm zoo ping`, `pnpm zoo sync`, … |
 | After `pnpm build` | `pnpm exec zoo --help` or `node_modules/.bin/zoo` |
 | From `apps/cli` | `pnpm start -- ping` (same as `zoo ping`) |
-| Tests | `pnpm test` (from repo root) or `pnpm --filter @zoo-v5/cli test` |
+| Tests | `pnpm test` (from repo root) or `pnpm --filter @zoo/cli test` |
 
 The npm **`bin`** field registers **`zoo`** → `dist/index.js` (requires `pnpm build` in `apps/cli`).
 
@@ -124,9 +124,9 @@ From monorepo root:
 
 ```bash
 pnpm test                              # unit + acceptance
-pnpm --filter @zoo-v5/cli test         # same
-pnpm --filter @zoo-v5/cli test:unit    # src/**/*.test.ts only (backends, config, hosted unit)
-pnpm --filter @zoo-v5/cli test:acceptance   # black-box CLI (cs + local)
+pnpm --filter @zoo/cli test         # same
+pnpm --filter @zoo/cli test:unit    # src/**/*.test.ts only (backends, config, hosted unit)
+pnpm --filter @zoo/cli test:acceptance   # black-box CLI (cs + local)
 ```
 
 **Prerequisites for acceptance (cs):** Python 3.11+ with the service package installed (`cd apps/service && python3 -m pip install -e .`). If uvicorn/`zoo_service` is missing, cs acceptance tests are skipped automatically; local acceptance still runs.

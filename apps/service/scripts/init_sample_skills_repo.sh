@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Create a sample local skills Git repository for zoo-v5 service development.
+# Create a sample local skills Git repository for zoo service development.
 set -euo pipefail
 
 TARGET="${1:-$(pwd)/zoo-skills-sample}"
@@ -15,7 +15,7 @@ mkdir -p "$TARGET"
 cd "$TARGET"
 git init -b main
 git config user.email "zoo@local.dev"
-git config user.name "zoo-v5"
+git config user.name "zoo"
 
 mkdir -p skills/workflow/entry-skill/scripts skills/review/code-review skills/tooling
 if [[ -d "$REPO_ROOT/skills/tooling/zoo-cli" ]]; then
@@ -25,7 +25,7 @@ else
   cat > skills/tooling/zoo-cli/SKILL.md <<'EOF'
 # Zoo CLI
 
-See zoo-v5 monorepo skills/tooling/zoo-cli/SKILL.md for the full agent entry skill.
+See zoo monorepo skills/tooling/zoo-cli/SKILL.md for the full agent entry skill.
 EOF
 fi
 cat > skills/workflow/entry-skill/SKILL.md <<'EOF'

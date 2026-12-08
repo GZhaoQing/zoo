@@ -1,11 +1,11 @@
 ---
 name: zoo-cli
-description: Use when a project uses the zoo-v5 skill library CLI — download or sync skills, propose skill changes, or debug zoo mode/config. Prefer zoo commands over ad-hoc Git or HTTP when the task matches download, sync, or pr propose.
+description: Use when a project uses the zoo skill library CLI — download or sync skills, propose skill changes, or debug zoo mode/config. Prefer zoo commands over ad-hoc Git or HTTP when the task matches download, sync, or pr propose.
 ---
 
-# Zoo CLI (zoo-v5)
+# Zoo CLI
 
-You are working in a **consumer project** that pulls skills from a zoo-v5 library. The user-facing command is **`zoo`** (from `@zoo-v5/cli`). Run it from the **project working directory** where skills should land and where `.zoo/config.json` may live.
+You are working in a **consumer project** that pulls skills from a zoo library. The user-facing command is **`zoo`** (from `@zoo/cli`). Run it from the **project working directory** where skills should land and where `.zoo/config.json` may live.
 
 ## When to use this skill
 
@@ -71,7 +71,7 @@ For **`zoo pr propose`**, commits must exist under that skill directory (for exa
 
 ## Command recipes
 
-Run from monorepo dev (example): `pnpm zoo …` or `pnpm exec zoo …` after `@zoo-v5/cli` is installed.
+Run from monorepo dev (example): `pnpm zoo …` or `pnpm exec zoo …` after `@zoo/cli` is installed.
 
 ### Ping / sanity
 
@@ -146,7 +146,7 @@ zoo skills download --all --dir .agents/skills --mode local
 3. **`zoo ping`** before bulk download in **cs** mode.
 4. Prefer **`zoo sync`** over re-download when updating existing workspace copies.
 5. Skill tuning workflow: edit **git repo** → commit on branch → **`zoo pr propose`**; use **`--dir`** for local copy alignment only.
-6. Read **`apps/cli/README.md`** in the zoo-v5 monorepo for mode details and test prerequisites if the user develops zoo itself.
+6. Read **`apps/cli/README.md`** in the zoo monorepo for mode details and test prerequisites if the user develops zoo itself.
 
 ## Install this skill in a consumer project
 
@@ -160,7 +160,7 @@ zoo skills download --all --dir .agents/skills
 
 Then load **`.agents/skills/tooling/zoo-cli/SKILL.md`** (category plus slug under your **`--dir`**) as the entry skill for zoo CLI operations. Cursor finds that `SKILL.md` by walking the skills directory, so the category folder does not hide it.
 
-In the **zoo-v5 monorepo**, the canonical source is **`skills/tooling/zoo-cli/SKILL.md`**. Seed a sample library with:
+In the **zoo monorepo**, the canonical source is **`skills/tooling/zoo-cli/SKILL.md`**. Seed a sample library with:
 
 ```bash
 bash apps/service/scripts/init_sample_skills_repo.sh /path/to/zoo-skills-sample

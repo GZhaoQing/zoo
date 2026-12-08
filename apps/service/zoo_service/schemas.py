@@ -21,7 +21,7 @@ class ApiErrorBody(CamelModel):
 
 class PingResponse(CamelModel):
     ok: Literal[True] = True
-    service: Literal["zoo-v5"] = "zoo-v5"
+    service: Literal["zoo"] = "zoo"
     timestamp: str
 
 

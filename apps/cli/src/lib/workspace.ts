@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import type { DownloadSkillsResponse, SkillSummary } from '@zoo-v5/contracts'
+import type { DownloadSkillsResponse, SkillSummary } from '@zoo/contracts'
 
 import type { RuntimeContext } from '../config/runtime-config.js'
 import { resolveSkillsWorkspaceDir } from '../config.js'

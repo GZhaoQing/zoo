@@ -1,7 +1,7 @@
 [project]
-name = "zoo-v5-service"
+name = "zoo-service"
 version = "0.0.0"
-description = "zoo-v5 FastAPI HTTP service"
+description = "zoo FastAPI HTTP service"
 requires-python = ">=3.11"
 dependencies = [
   "fastapi>=0.115.0",

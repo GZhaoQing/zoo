@@ -1,4 +1,4 @@
-import type { AuthUser } from '@zoo-v5/contracts'
+import type { AuthUser } from '@zoo/contracts'
 import { computed, ref } from 'vue'
 import { fetchMe, login as loginApi, logoutApi } from '@/api/auth'
 import { getAccessToken, setAccessToken } from '@/api/http'

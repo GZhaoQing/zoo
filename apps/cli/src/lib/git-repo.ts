@@ -11,7 +11,7 @@ import type {
   SkillSummary,
   SyncSkillsRequest,
   SyncSkillsResponse,
-} from '@zoo-v5/contracts'
+} from '@zoo/contracts'
 
 import type { RuntimeContext } from '../config/runtime-config.js'
 import { runGit, SkillGit } from './workspace.js'

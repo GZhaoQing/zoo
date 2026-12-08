@@ -7,7 +7,7 @@ import type {
   ProposeSubmissionResponse,
   SyncSkillsRequest,
   SyncSkillsResponse,
-} from '@zoo-v5/contracts'
+} from '@zoo/contracts'
 
 import type { RuntimeContext } from '../config/runtime-config.js'
 import {
@@ -28,7 +28,7 @@ export class LocalBackend implements SkillsBackend {
     await listSkills(gitRepoFromContext(this.context))
     return {
       ok: true,
-      service: 'zoo-v5',
+      service: 'zoo',
       timestamp: new Date().toISOString(),
     }
   }
